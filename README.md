@@ -21,12 +21,16 @@ machine. Status: working prototype, tested on macOS + Chrome 120+.
 - **Windows / Mac / Linux (Chrome, Edge):** бутон **„⬇ Инсталирай“** или иконката ⊕ в адресната лента.
 
 Първото пускане тегли гласовете (~33 MB за бързия модел + ударенията), после
-работи и без интернет. Книга: в chitanka натисни бутона за сваляне и избери
-**EPUB** или **FB2**, после в приложението 📂 → избери файла. На Android можеш
-и да маркираш текст → „Сподели“ → „Глас“.
+работи и без интернет. Книга:
 
-> Уеб приложението не може само да зарежда страници от chitanka (сайтът не го
-> позволява на други сайтове), затова книгата се отваря като файл.
+- **🔎 Търсене:** напиши автор или заглавие → избери произведение или книга →
+  чете се направо от chitanka.
+- **Споделяне (Android):** в Chrome на страница от chitanka → „Сподели“ → „Глас“.
+- **Файл:** изтеглен от chitanka **EPUB** / **FB2** / **TXT** → 📂.
+
+> chitanka не позволява на други сайтове да четат от нея, затова търсенето
+> минава през малък посредник в Cloudflare (`worker/`), който пуска само
+> търсене, автор и FB2 на текст/книга и кешира отговорите.
 
 ### 💻 Разширение за Chrome / Edge (компютър) — бутон директно в chitanka
 
@@ -47,6 +51,11 @@ machine. Status: working prototype, tested on macOS + Chrome 120+.
 4. Уеб приложение: `node scripts/build-web.js` → `dist/web/`
    (локално: `python3 -m http.server 8765 -d dist/web`).
 5. Пакет за магазина: `scripts/package-extension.sh` → `dist/*.zip`.
+6. Посредник към chitanka: `cd worker && npx wrangler login && npx wrangler deploy`.
+   Полученият адрес (`https://glas-chitanka.<акаунт>.workers.dev`) се задава като
+   GitHub променлива `GLAS_API` (Settings → Secrets and variables → Actions →
+   Variables) или локално: `GLAS_API=… node scripts/build-web.js`.
+   Локален тест: `npx wrangler dev --port 8790` и `GLAS_API=http://127.0.0.1:8790`.
 
 GitHub Actions (`.github/workflows/build.yml`) прави всичко това при push в
 `main` и публикува уеб приложението в GitHub Pages; при таг `v*` качва zip-а

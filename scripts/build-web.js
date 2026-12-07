@@ -30,12 +30,19 @@ for (const f of fromExt) fs.cpSync(path.join(EXT, f), path.join(OUT, f), { recur
 for (const f of fromWeb) fs.cpSync(path.join(WEB, f), path.join(OUT, f), { recursive: true, filter: s => !skip(path.basename(s)) });
 fs.writeFileSync(path.join(OUT, ".nojekyll"), "");
 
+// Адрес на посредника към chitanka (worker/). Празен = без търсене в chitanka.
+const API = (process.env.GLAS_API || "").replace(/\/+$/, "");
+if (API && !/^https:\/\/[a-z0-9.-]+$/i.test(API) && !/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(API)) {
+  console.error("GLAS_API трябва да е https://хост (без път): " + API);
+  process.exit(1);
+}
+
 // index.html = reader.html + PWA глава
 const CSP = [
   "default-src 'self'",
   "script-src 'self' 'wasm-unsafe-eval'",
   "worker-src 'self'",
-  "connect-src 'self'",
+  "connect-src 'self'" + (API ? " " + API : ""),
   "img-src 'self' data:",
   "style-src 'self'",
   "media-src 'self' blob:",
@@ -48,6 +55,7 @@ const sub = (a, b) => { if (!html.includes(a)) throw new Error("reader.html: н�
 sub("<title>BG Reader Voices — четец</title>", [
   `<meta http-equiv="Content-Security-Policy" content="${CSP}">`,
   `<meta name="referrer" content="no-referrer">`,
+  ...(API ? [`<meta name="glas-api" content="${API}">`] : []),
   `<title>Глас — четец на книги с гласове</title>`,
   `<meta name="description" content="Чете книги на български с различни гласове за разказвача и героите. Локално, без облак.">`,
   `<meta name="theme-color" content="#2f6f4f">`,
@@ -78,4 +86,4 @@ fs.writeFileSync(path.join(OUT, "sw.js"), sw);
 
 let bytes = 0;
 for (const f of fs.readdirSync(OUT, { recursive: true })) { const s = fs.statSync(path.join(OUT, f)); if (s.isFile()) bytes += s.size; }
-console.log(`dist/web готово: версия ${version}, ${(bytes / 1e6).toFixed(1)} MB`);
+console.log(`dist/web готово: версия ${version}, ${(bytes / 1e6).toFixed(1)} MB` + (API ? `, chitanka през ${API}` : ", без търсене в chitanka"));

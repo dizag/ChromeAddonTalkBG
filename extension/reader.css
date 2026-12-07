@@ -50,3 +50,16 @@ body.drag { outline: 3px dashed #2f6f4f; outline-offset: -8px; }
   #toolbar input[type=range] { width: 110px; }
   #stat { margin-left: 0; max-width: 100%; text-align: left; flex-basis: 100%; }
 }
+/* търсене в chitanka (уеб приложението) */
+#cb { margin-bottom: 18px; }
+#cb .cb-row { display: flex; gap: 8px; }
+#cb-q { flex: 1; min-width: 0; font: 17px/1.3 system-ui, sans-serif; padding: 10px 12px; border-radius: 10px; border: 1px solid #c9bfa9; }
+#cb .cb-row button.big { margin-bottom: 0; }
+#cb-res { font: 15px/1.4 system-ui, sans-serif; margin-top: 10px; }
+#cb-res h3 { font: 600 13px system-ui, sans-serif; text-transform: uppercase; letter-spacing: .04em; opacity: .6; margin: 14px 0 4px; }
+#cb-res button.it { display: block; width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid #e6dcc8; padding: 10px 4px; font: inherit; color: inherit; cursor: pointer; }
+#cb-res button.it:hover { background: #f3ecdd; }
+#cb-res .meta { display: block; font-size: 13px; opacity: .65; }
+#cb-res .msg { opacity: .75; padding: 8px 0; }
+#sub a { color: inherit; }
+@media (prefers-color-scheme: dark) { #cb-q { background:#262219; color:inherit; border-color:#3a342a; } #cb-res button.it { border-color:#3a342a; } #cb-res button.it:hover { background:#2a251c; } }

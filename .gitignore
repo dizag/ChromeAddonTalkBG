@@ -22,3 +22,4 @@ demo-js/
 *.zip
 .key
 /dist/
+/worker/.wrangler/
