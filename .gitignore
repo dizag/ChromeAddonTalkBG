@@ -20,3 +20,4 @@ demo-js/
 /.chrome-test-profile/
 *.crx
 *.zip
+.key
