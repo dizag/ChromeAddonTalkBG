@@ -19,7 +19,7 @@ scripts/package-extension.sh      # → dist/glas-bg-extension-<версия>.zi
 
 ## 3. Попълване на формата
 
-**Име:** BG Reader Voices — четене на книги с пет гласа
+**Име:** Глас — четене на книги с пет гласа
 **Категория:** Accessibility (или Education)
 **Език:** Bulgarian
 

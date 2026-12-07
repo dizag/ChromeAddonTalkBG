@@ -1,4 +1,4 @@
-# BG Reader Voices (glas-bg)
+# Глас (glas-bg)
 
 **EN (TL;DR):** Local-first Bulgarian audiobook reader for Chrome. Reads
 chapters from chitanka.info (or pasted text) with a local neural TTS

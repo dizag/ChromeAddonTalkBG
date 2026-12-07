@@ -52,7 +52,7 @@ const CSP = [
 ].join("; ");
 let html = fs.readFileSync(path.join(EXT, "reader.html"), "utf8");
 const sub = (a, b) => { if (!html.includes(a)) throw new Error("reader.html: не намирам " + a); html = html.replace(a, b); };
-sub("<title>BG Reader Voices — четец</title>", [
+sub("<title>Глас — четец</title>", [
   `<meta http-equiv="Content-Security-Policy" content="${CSP}">`,
   `<meta name="referrer" content="no-referrer">`,
   ...(API ? [`<meta name="glas-api" content="${API}">`] : []),
@@ -66,7 +66,8 @@ sub("<title>BG Reader Voices — четец</title>", [
   `<meta name="mobile-web-app-capable" content="yes">`,
   `<meta name="apple-mobile-web-app-title" content="Глас">`,
 ].join("\n"));
-sub(`<h1 id="ttl">BG Reader Voices</h1>`, `<h1 id="ttl">Глас</h1><button id="install" type="button"><span aria-hidden="true">⬇</span> Инсталирай</button>`);
+sub(`src="icons/ext-48.png"`, `src="icons/icon-192.png"`);
+sub(`<h1 id="ttl">Глас</h1>`, `<h1 id="ttl">Глас</h1><button id="install" type="button"><span aria-hidden="true">⬇</span> Инсталирай</button>`);
 sub(`<div id="sub">зареждане…</div>`, `<div id="sub">зареждане…</div>
   <div id="ios-hint">За да го имаш като приложение: натисни <b>Сподели</b> (квадратчето със стрелка) → <b>„Добави към началния екран“</b>. <button id="ios-hint-x" type="button" aria-label="Затвори"><span aria-hidden="true">✕</span></button></div>`);
 sub(`<script src="reader.js"></script>`, `<script src="reader.js"></script>\n<script src="pwa.js"></script>`);
@@ -74,7 +75,7 @@ fs.writeFileSync(path.join(OUT, "index.html"), html);
 
 // service worker: версия = хеш на приложението; моделите не влизат в предварителния кеш (теглят се при нужда)
 const shell = ["./", "index.html", "reader.css", "reader.js", "script.js", "import.js", "pwa.js", "manifest.webmanifest",
-  "privacy.html", "fonts/literata-cyrillic-wght-normal.woff2", "fonts/literata-latin-wght-normal.woff2", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png",
+  "privacy.html", "fonts/literata-cyrillic-wght-normal.woff2", "fonts/literata-latin-wght-normal.woff2", "fonts/inter-cyrillic-wght-normal.woff2", "fonts/inter-latin-wght-normal.woff2", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png",
   ...fs.readdirSync(path.join(OUT, "js"), { recursive: true }).filter(f => f.endsWith(".js")).map(f => "js/" + f.split(path.sep).join("/"))];
 const h = crypto.createHash("sha256");
 for (const f of shell) if (f !== "./") h.update(f).update(fs.readFileSync(path.join(OUT, f)));

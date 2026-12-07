@@ -5,7 +5,7 @@
   const btnPlay = $("b-play"), btnStop = $("b-stop"), btnPrev = $("b-prev"), btnNext = $("b-next");
   const speedEl = $("speed"), volEl = $("vol"), stressEl = $("stress"), modelEl = $("model");
   const pasteBox = $("paste-box"), pasteEl = $("paste");
-  const charsEl = $("chars"), charsList = $("chars-list");
+  const charsEl = $("chars");
   // настройките са popover; без поддръжка (стари браузъри) остават видими в лентата
   const setEl = $("settings"), btnSet = $("b-set");
   if (!Object.hasOwn(HTMLElement.prototype, "popover")) { setEl.removeAttribute("popover"); btnSet.hidden = true; }
@@ -51,9 +51,10 @@
       else voiceMap[s.key] = VP_M[mi++ % 2];
     }
     // части с единен глас, после пакети до ~900 знака (работещо с едно synth изречение наведнъж)
-    const parts = [];
+    const parts = [], lines = {};
     blocks.forEach((b, bi) => {
       for (const p of BG.parseBlock(b, c2)) {
+        lines[p.voiceKey || "narr"] = (lines[p.voiceKey || "narr"] || 0) + 1;
         const v = voiceMap[p.voiceKey] || NARR;
         const last = parts[parts.length - 1];
         if (last && last.v === v && last.bi === bi) { last.text += " " + p.text; last.parts.push(p); }
@@ -67,7 +68,7 @@
       if (last && last.text.length + chunk.length <= 900) { last.text += " " + chunk; last.parts.push(p); }
       else batches.push({ text: chunk, bi: p.bi, parts: [p] });
     }
-    return { batches, speakers, voiceMap };
+    return { batches, speakers, voiceMap, lines };
   }
 
   // ---------- UI ----------
@@ -80,6 +81,7 @@
     for (const b of sc.batches) {
       const div = document.createElement("div");
       div.className = "bl";
+      b.div = div;
       b.els = []; b.keys = [];
       for (const p of b.parts) {
         const sp = document.createElement("span");
@@ -92,22 +94,18 @@
       frag.appendChild(div);
     }
     list.replaceChildren(frag);
-    // кой герой с кой глас чете
-    const seen = new Set(), items = [];
-    for (const sp of sc.speakers) {
-      if (seen.has(sp.name)) continue;
-      seen.add(sp.name);
-      const row = document.createElement("span");
-      row.className = "sp";
-      row.append(sp.name + " ");
-      const v = document.createElement("span");
-      v.className = "v"; v.textContent = "→ " + (sc.voiceMap[sp.key] || NARR);
-      row.append(v);
-      items.push(row);
-    }
-    charsList.replaceChildren(...items);
-    charsEl.hidden = !items.length;
-    sub.textContent = title + " · " + sc.speakers.length + " говорители · " + sc.batches.length + " блокa";
+    // само кратка статистика: колко героя (мъже/жени) и колко различни гласа ги четат
+    const heroes = sc.speakers.filter(sp => sp.key !== "narr" && !sp.key.startsWith("@") && !sp.key.startsWith("#") && sc.lines[sp.key]);
+    const used = new Set([NARR]);
+    for (const k in sc.lines) used.add(sc.voiceMap[k] || NARR);
+    const m = heroes.filter(h => h.gender === "m").length, f = heroes.filter(h => h.gender === "f").length;
+    const plural = (n, one, many) => n + " " + (n === 1 ? one : many);
+    charsEl.textContent = [
+      plural(used.size, "глас", "гласа"),
+      heroes.length ? plural(heroes.length, "герой", "героя") + " (" + [m && plural(m, "мъж", "мъже"), f && plural(f, "жена", "жени")].filter(Boolean).join(", ") + ")" : "само разказвач",
+    ].join(" · ");
+    charsEl.hidden = false;
+    sub.textContent = title;
   }
 
   // само букви и цифри: синтезът може да промени пунктуацията/интервалите на изречението
@@ -123,13 +121,29 @@
     for (let j = from; j < b.keys.length; j++) if (b.keys[j].includes(k) || k.startsWith(b.keys[j].slice(0, 30))) { i = j; break; }
     if (i < 0) return;
     if (hl && hl.b === b && hl.i === i) return;
-    if (hl) hl.b.els[hl.i].classList.remove("cur");
+    if (hl) { hl.b.els[hl.i].classList.remove("cur"); if (hl.b !== b) hl.b.div.classList.remove("reading"); }
     hl = { b, i };
     const el = b.els[i];
     el.classList.add("cur");
+    b.div.classList.add("reading");
+    showNow(b.parts[i]);
     if ($("autoscroll").checked) el.scrollIntoView({ block: "center", behavior: reduceMotion.matches ? "auto" : "smooth" });
   }
-  function clearHighlight() { if (hl) hl.b.els[hl.i].classList.remove("cur"); hl = null; }
+  function clearHighlight() {
+    if (hl) { hl.b.els[hl.i].classList.remove("cur"); hl.b.div.classList.remove("reading"); }
+    hl = null; nowBtn.hidden = true;
+  }
+  // „Чете: Мария“ — кой говори в момента; клик връща към мястото (ако си превъртял другаде)
+  const nowBtn = $("now"), nowT = $("now-t");
+  function showNow(p) {
+    const pct = play.queue.length ? Math.round(100 * Math.max(0, play.qi - 1) / play.queue.length) : 0;
+    nowT.textContent = (p.who === "разказвач" ? "Разказвач" : "Чете: " + p.who) + " · " + pct + "%";
+    nowBtn.hidden = false;
+  }
+  nowBtn.onclick = () => {
+    const el = hl ? hl.b.els[hl.i] : null;
+    if (el) el.scrollIntoView({ block: "center", behavior: reduceMotion.matches ? "auto" : "smooth" });
+  };
 
   // ---------- плъзгане на звука ----------
   function ensureAC() {
@@ -167,6 +181,7 @@
     if (play.qi >= play.queue.length) { onDocEnd(gen); return; }
     const b = play.queue[play.qi++];
     play.curB = b;
+    savePos(play.qi - 1);
     play.curId++;
     const id = play.curId;
     worker.postMessage({
@@ -179,6 +194,7 @@
     // следваща глава от същия източник
     if (!chapterMap || !chapterMap.nextUrl) {
       play.mode = "idle"; setPlaying(false); clearHighlight();
+      savePos(play.queue.length);
       setStat("Край");
       return;
     }
@@ -227,7 +243,9 @@
       if (!blocks.length) return false;
       chapterMap = { nextUrl: findNext(url, d) };
       const title = (d.querySelector("title") || {}).textContent || url;
-      renderDoc(title.slice(0, 80), blocks);
+      doc = { title: title.slice(0, 80), blocks, source: url };
+      renderDoc(doc.title, blocks);
+      remember(null);
       sendBatch(gen);
       return true;
     } catch (e) { setStat("Грешка: " + e.message); return false; }
@@ -279,7 +297,7 @@
   btnPlay.onclick = () => {
     if (!doc) return;
     ensureAC(); // в рамките на жеста (iOS/Android иначе не пускат звук)
-    if (play.mode === "play") { resetPlay(); play.mode = "pause"; setPlaying(false); setStat("Пауза — ▶ продължава оттам"); return; }
+    if (play.mode === "play") { resetPlay(); play.mode = "pause"; setPlaying(false); savePos(Math.max(0, play.qi - 1)); setStat("Пауза — ▶ продължава оттам"); return; }
     startPlay(play.mode === "pause" ? Math.max(0, play.qi - 1) : 0);
   };
   btnStop.onclick = () => { resetPlay(); play.mode = "idle"; setPlaying(false); clearHighlight(); setStat(""); };
@@ -295,19 +313,103 @@
     e.preventDefault(); btnPlay.onclick();
   });
 
+  // ---------- последно четени (IndexedDB: кратко описание + текстът отделно) ----------
+  const RECENT_MAX = 6;
+  let dbp = null, rec = null; // rec = описанието на отворения документ
+  function db() {
+    return dbp ||= new Promise((res, rej) => {
+      const r = indexedDB.open("glas", 1);
+      r.onupgradeneeded = () => { r.result.createObjectStore("recent", { keyPath: "id" }); r.result.createObjectStore("texts"); };
+      r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+    });
+  }
+  function idb(stores, mode, fn) {
+    return db().then(d => new Promise((res, rej) => {
+      const t = d.transaction(stores, mode), q = fn(...[].concat(stores).map(n => t.objectStore(n)));
+      t.oncomplete = () => res(q && q.result); t.onerror = t.onabort = () => rej(t.error);
+    }));
+  }
+  const recentAll = () => idb("recent", "readonly", s => s.getAll()).then(a => (a || []).sort((x, y) => y.at - x.at)).catch(() => []);
+  function docId(ref, title, blocks) {
+    if (ref) return "ch:" + ref;
+    let h = 2166136261; const s = title + "\n" + blocks.length + "\n" + blocks.slice(0, 30).join("\n");
+    for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return "d:" + (h >>> 0).toString(36);
+  }
+  // при отваряне: ако документът е четен преди — ▶ продължава оттам
+  async function remember(ref) {
+    rec = null;
+    const d = doc, id = docId(ref, d.title, d.blocks);
+    let old = null;
+    try { old = await idb("recent", "readonly", s => s.get(id)); } catch (e) {}
+    if (doc !== d) return;
+    rec = { id, title: d.title, source: d.source, total: play.queue.length, pos: 0, at: Date.now() };
+    if (old && old.pos > 0 && old.pos < play.queue.length && play.mode === "idle") {
+      rec.pos = old.pos;
+      play.mode = "pause"; play.qi = old.pos + 1;
+      const b = play.queue[old.pos];
+      b.div.classList.add("reading");
+      hl = { b, i: 0 };
+      b.div.scrollIntoView({ block: "center" });
+      setStat("▶ продължава оттам, където спря (" + Math.round(100 * old.pos / play.queue.length) + "%)");
+    }
+    idb(["recent", "texts"], "readwrite", (r, t) => { r.put(rec); t.put(d.blocks, id); }).then(pruneRecent).catch(() => {});
+  }
+  async function pruneRecent() {
+    const all = await recentAll();
+    for (const x of all.slice(RECENT_MAX)) await idb(["recent", "texts"], "readwrite", (r, t) => { r.delete(x.id); t.delete(x.id); });
+  }
+  let posTimer = 0;
+  function savePos(pos) {
+    if (!rec) return;
+    rec.pos = pos; rec.at = Date.now();
+    clearTimeout(posTimer);
+    const r = { ...rec };
+    posTimer = setTimeout(() => idb("recent", "readwrite", s => s.put(r)).catch(() => {}), 400);
+  }
+  addEventListener("pagehide", () => { if (rec) { clearTimeout(posTimer); idb("recent", "readwrite", s => s.put({ ...rec })).catch(() => {}); } });
+  async function openRecent(x) {
+    const blocks = await idb("texts", "readonly", s => s.get(x.id)).catch(() => null);
+    if (!blocks) { setStat("Текстът не е запазен."); renderHome(); return; }
+    loadDoc(x.title, blocks, null, { ref: x.id.startsWith("ch:") ? x.id.slice(3) : null, source: x.source });
+    if (x.source && IS_EXT) detectNext(x.source).then(u => { if (doc && doc.source === x.source && !chapterMap.nextUrl) chapterMap.nextUrl = u; });
+  }
+  async function renderHome() {
+    const all = await recentAll(), ul = $("recent"), items = [];
+    for (const x of all) {
+      const li = document.createElement("li"), b = document.createElement("button"), del = document.createElement("button");
+      b.type = del.type = "button"; b.className = "tile"; del.className = "ib del";
+      const t = document.createElement("b"); t.textContent = x.title;
+      const m = document.createElement("span");
+      m.textContent = x.pos >= x.total ? "прочетено" : x.pos > 0 ? "прочетено " + Math.round(100 * x.pos / x.total) + "%" : "не е започвано";
+      const bar = document.createElement("i"); bar.className = "bar"; bar.style.setProperty("--p", Math.min(1, x.pos / (x.total || 1)));
+      b.append(t, m, bar);
+      b.onclick = () => openRecent(x);
+      del.setAttribute("aria-label", "Махни „" + x.title + "“ от списъка");
+      del.innerHTML = '<svg aria-hidden="true"><use href="#i-x"/></svg>';
+      del.onclick = () => idb(["recent", "texts"], "readwrite", (r, tx) => { r.delete(x.id); tx.delete(x.id); }).then(renderHome);
+      li.append(b, del);
+      items.push(li);
+    }
+    ul.replaceChildren(...items);
+    $("recent-card").hidden = !items.length;
+  }
+  function showLibrary() { pasteBox.hidden = false; renderHome(); }
+
   // ---------- книга от файл ----------
   const fileEl = $("file");
-  function loadDoc(title, blocks, note) {
-    resetPlay(); play.mode = "idle"; setPlaying(false);
+  function loadDoc(title, blocks, note, meta = {}) {
+    resetPlay(); play.mode = "idle"; setPlaying(false); clearHighlight();
     // фокусът е бил в скритото поле → премести го на „Пусни“, иначе клавиатурата/екранният четец губят място
     const hadFocus = pasteBox.contains(document.activeElement);
     pasteBox.hidden = true;
-    doc = { title, blocks };
+    doc = { title, blocks, source: meta.source || null };
     chapterMap = { nextUrl: null };
     renderDoc(title, blocks);
     if (note) setStat(note);
+    remember(meta.ref);
     if ("mediaSession" in navigator) {
-      try { navigator.mediaSession.metadata = new MediaMetadata({ title, artist: "BG Reader Voices" }); } catch (e) {}
+      try { navigator.mediaSession.metadata = new MediaMetadata({ title, artist: "Глас" }); } catch (e) {}
     }
     window.scrollTo(0, 0);
     if (hadFocus) btnPlay.focus();
@@ -320,7 +422,14 @@
       loadDoc(r.title, r.blocks, r.truncated ? "Книгата е много дълга — заредена е само първата част." : (ready ? "Готово" : stat.textContent));
     } catch (e) { setStat("Грешка: " + (e.message || e)); }
   }
-  $("b-open").onclick = $("open-go").onclick = () => fileEl.click();
+  $("open-go").onclick = () => fileEl.click();
+  // „Книги“: екранът за търсене / файл / поставяне (и докато се чете книга)
+  $("b-books").onclick = () => {
+    showLibrary();
+    const f = cbForm.hidden ? $("open-go") : cbQ;
+    f.focus({ preventScroll: true });
+    pasteBox.scrollIntoView({ block: "start", behavior: reduceMotion.matches ? "auto" : "smooth" });
+  };
   fileEl.onchange = () => { openFile(fileEl.files[0]); fileEl.value = ""; };
   document.addEventListener("dragover", e => { e.preventDefault(); document.body.classList.add("drag"); });
   document.addEventListener("dragleave", () => document.body.classList.remove("drag"));
@@ -357,15 +466,15 @@
   function cbList(data, withPersons) {
     const out = [];
     if (withPersons && data.persons && data.persons.length) {
-      out.push(el("h3", null, "Автори"));
+      out.push(el("h4", null, "Автори"));
       for (const p of data.persons) out.push(cbItem(p.name, "", () => openPerson(p.slug)));
     }
     if (data.books && data.books.length) {
-      out.push(el("h3", null, "Книги"));
+      out.push(el("h4", null, "Книги"));
       for (const b of data.books) out.push(cbItem(b.title, [b.authors, b.subtitle].filter(Boolean).join(" · "), () => openChitanka("book", b.id)));
     }
     if (data.texts && data.texts.length) {
-      out.push(el("h3", null, "Произведения"));
+      out.push(el("h4", null, "Произведения"));
       for (const t of data.texts) out.push(cbItem(t.title, textMeta(t), () => openChitanka("text", t.id)));
     }
     const n = (withPersons && data.persons ? data.persons.length : 0) + (data.books || []).length + (data.texts || []).length;
@@ -387,7 +496,7 @@
       const d = await (await api("/person/" + encodeURIComponent(slug))).json();
       if (seq !== cbSeq) return;
       cbList(d, false);
-      const h = el("h2", "person", d.name); h.tabIndex = -1;
+      const h = el("h3", "person", d.name); h.tabIndex = -1;
       cbRes.prepend(h);
       h.focus({ preventScroll: true });
       h.scrollIntoView({ block: "start", behavior: reduceMotion.matches ? "auto" : "smooth" });
@@ -398,9 +507,9 @@
     try {
       const bytes = new Uint8Array(await (await api(`/${kind}/${id}.fb2`)).arrayBuffer());
       const r = await window.BGImport.importBytes(bytes, `${kind}-${id}.fb2`);
-      loadDoc(r.title, r.blocks, r.truncated ? "Книгата е много дълга — заредена е само първата част." : (ready ? "Готово" : stat.textContent));
+      loadDoc(r.title, r.blocks, r.truncated ? "Книгата е много дълга — заредена е само първата част." : (ready ? "Готово" : stat.textContent), { ref: kind + "/" + id, source: `https://chitanka.info/${kind}/${id}` });
       const a = el("a", null, "chitanka.info"); a.href = `https://chitanka.info/${kind}/${id}`; a.target = "_blank"; a.rel = "noopener noreferrer";
-      sub.replaceChildren(document.createTextNode("Източник: "), a);
+      sub.replaceChildren(document.createTextNode(r.title + " · от "), a);
     } catch (e) { setStat("Грешка: " + (e.message || e)); }
   }
   // линк към chitanka (споделен към приложението) → id
@@ -413,8 +522,9 @@
   }
   if (API && !IS_EXT) {
     cbForm.hidden = false;
-    $("b-find").hidden = false;
-    $("b-find").onclick = () => { pasteBox.hidden = false; cbQ.focus(); pasteBox.scrollIntoView({ block: "start" }); };
+    $("samples-card").hidden = false;
+    for (const t of $("samples").querySelectorAll(".tile")) t.onclick = () => openChitanka(t.dataset.kind, t.dataset.id);
+    for (const c of cbForm.querySelectorAll(".chip")) c.onclick = () => { cbQ.value = c.textContent; cbSearch(c.textContent); };
     cbForm.onsubmit = e => { e.preventDefault(); const q = cbQ.value.trim(); if (q.length >= 2) cbSearch(q); else cbMsg("Напиши поне 2 букви."); };
   }
 
@@ -430,11 +540,10 @@
       chrome.runtime.sendMessage({ type: "bgv:get-payload", token: tok }, resp => {
         const p = resp && resp.payload;
         if (p && p.blocks && p.blocks.length) {
-          doc = p;
-          chapterMap = { nextUrl: null };
-          renderDoc(p.title || "Четец", p.blocks);
-          if (p.source) detectNext(p.source).then(u => { if (!chapterMap.nextUrl && doc === p) chapterMap.nextUrl = u; });
-        } else { pasteBox.hidden = false; sub.textContent = "Постави текст отдолу."; }
+          loadDoc(p.title || "Четец", p.blocks, null, { source: p.source });
+          const d = doc;
+          if (p.source) detectNext(p.source).then(u => { if (!chapterMap.nextUrl && doc === d) chapterMap.nextUrl = u; });
+        } else { showLibrary(); sub.textContent = "Постави текст отдолу."; }
       });
     } else if (shared && API && chitankaRef((shared.match(/https?:\/\/\S+/) || [])[0])) {
       const ref = chitankaRef(shared.match(/https?:\/\/\S+/)[0]);
@@ -446,7 +555,7 @@
       const blocks = shared.split(/\n\s*\n/).map(t => t.replace(/\s+/g, " ").trim()).filter(t => t.length > 1);
       if (blocks.length) loadDoc("Споделен текст", blocks); else pasteBox.hidden = false;
     } else {
-      pasteBox.hidden = false;
+      showLibrary();
       sub.textContent = IS_EXT
         ? "Няма изпратен текст — отвори глава от chitanka с бутона „Чети с гласове“, отвори файл или постави текст."
         : API ? "Търси книга в chitanka, отвори файл (.epub, .fb2, .txt) или постави текст."
