@@ -8,6 +8,8 @@
 
   const NARR = "жена2", VP_F = ["жена", "жена3"], VP_M = ["мъж", "мъж2"];
   const BG = window.BGGlas || (typeof require === "function" ? require("./script.js") : null);
+  // разширение (chrome-extension://) или уеб приложение (PWA)
+  const IS_EXT = typeof chrome !== "undefined" && !!(chrome.runtime && chrome.runtime.id);
 
   let worker = null, ready = false;
   let AC = null, master = null;
@@ -90,6 +92,8 @@
 
   // ---------- плъзгане на звука ----------
   function ensureAC() {
+    // iOS: без това Web Audio мълчи, когато телефонът е на безшумен режим
+    try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (e) {}
     if (!AC) {
       AC = new (window.AudioContext || window.webkitAudioContext)();
       master = AC.createGain();
@@ -141,7 +145,10 @@
   }
 
   // ---------- източници ----------
+  const CHITANKA = "https://chitanka.info";
+  const isChitanka = u => { try { const x = new URL(u); return x.origin === CHITANKA && /^\/text\/\d+/.test(x.pathname); } catch (e) { return false; } };
   function findNext(url, d) {
+    if (!isChitanka(url)) return null;
     const curNum = +(url.match(/\/text\/(\d+)/) || [])[1] || 0;
     const nums = new Set();
     for (const a of d.querySelectorAll("a[href*='/text/']")) {
@@ -149,19 +156,21 @@
       if (m) nums.add(+m[1]);
     }
     const next = [...nums].filter(n => n > curNum).sort((a, b) => a - b)[0];
-    return next ? new URL(url).origin + "/text/" + next : null;
+    return next ? CHITANKA + "/text/" + next : null;
   }
   async function detectNext(url) {
+    if (!isChitanka(url)) return null;
     try {
       const r = await fetch(url, { credentials: "omit" });
-      if (!r.ok) return null;
+      if (!r.ok || new URL(r.url).origin !== CHITANKA) return null;
       return findNext(url, new DOMParser().parseFromString(await r.text(), "text/html"));
     } catch (e) { return null; }
   }
   async function loadChapter(url, gen) {
+    if (!isChitanka(url)) return false;
     try {
       const r = await fetch(url, { credentials: "omit" });
-      if (!r.ok) return false;
+      if (!r.ok || new URL(r.url).origin !== CHITANKA) return false;
       const html = await r.text();
       const d = new DOMParser().parseFromString(html, "text/html");
       const root = d.getElementById("textstart") || d.querySelector(".text-content-main") || d.querySelector("article");
@@ -225,6 +234,7 @@
   // управление
   btnPlay.onclick = () => {
     if (!doc) return;
+    ensureAC(); // в рамките на жеста (iOS/Android иначе не пускат звук)
     if (play.mode === "play") { resetPlay(); play.mode = "pause"; btnPlay.textContent = "▶"; stat.textContent = "Пауза — ▶ продължава оттам"; return; }
     startPlay(play.mode === "pause" ? Math.max(0, play.qi - 1) : 0);
   };
@@ -238,11 +248,52 @@
     if (e.code === "Space" && e.target.tagName !== "TEXTAREA" && e.target.tagName !== "INPUT") { e.preventDefault(); btnPlay.onclick(); }
   });
 
+  // ---------- книга от файл ----------
+  const fileEl = $("file");
+  function loadDoc(title, blocks, note) {
+    resetPlay(); play.mode = "idle"; btnPlay.textContent = "▶";
+    pasteBox.hidden = true;
+    doc = { title, blocks };
+    chapterMap = { nextUrl: null };
+    renderDoc(title, blocks);
+    if (note) stat.textContent = note;
+    if ("mediaSession" in navigator) {
+      try { navigator.mediaSession.metadata = new MediaMetadata({ title, artist: "BG Reader Voices" }); } catch (e) {}
+    }
+    window.scrollTo(0, 0);
+  }
+  async function openFile(f) {
+    if (!f) return;
+    stat.textContent = "Чета файла…";
+    try {
+      const r = await window.BGImport.importFile(f);
+      loadDoc(r.title, r.blocks, r.truncated ? "Книгата е много дълга — заредена е само първата част." : (ready ? "Готово" : stat.textContent));
+    } catch (e) { stat.textContent = "Грешка: " + (e.message || e); }
+  }
+  $("b-open").onclick = $("open-go").onclick = () => fileEl.click();
+  fileEl.onchange = () => { openFile(fileEl.files[0]); fileEl.value = ""; };
+  document.addEventListener("dragover", e => { e.preventDefault(); document.body.classList.add("drag"); });
+  document.addEventListener("dragleave", () => document.body.classList.remove("drag"));
+  document.addEventListener("drop", e => {
+    e.preventDefault(); document.body.classList.remove("drag");
+    if (e.dataTransfer && e.dataTransfer.files[0]) openFile(e.dataTransfer.files[0]);
+  });
+  if ("mediaSession" in navigator) {
+    try {
+      navigator.mediaSession.setActionHandler("play", () => { if (play.mode !== "play") btnPlay.onclick(); });
+      navigator.mediaSession.setActionHandler("pause", () => { if (play.mode === "play") btnPlay.onclick(); });
+    } catch (e) {}
+  }
+
   // товарене на документ
   async function boot2() {
     boot();
-    const tok = new URLSearchParams(location.search).get("t");
-    if (tok) {
+    const qs = new URLSearchParams(location.search);
+    const tok = qs.get("t");
+    // PWA: „Сподели“ към приложението (Android) праща текст/линк
+    const shared = !IS_EXT && [qs.get("title"), qs.get("text"), qs.get("url")].filter(Boolean).join("\n\n").trim();
+    if (shared) history.replaceState(null, "", location.pathname);
+    if (tok && IS_EXT) {
       chrome.runtime.sendMessage({ type: "bgv:get-payload", token: tok }, resp => {
         const p = resp && resp.payload;
         if (p && p.blocks && p.blocks.length) {
@@ -252,18 +303,23 @@
           if (p.source) detectNext(p.source).then(u => { if (!chapterMap.nextUrl && doc === p) chapterMap.nextUrl = u; });
         } else { pasteBox.hidden = false; sub.textContent = "Постави текст отдолу."; }
       });
+    } else if (shared && /^https?:\/\/\S+$/.test(shared)) {
+      pasteBox.hidden = false;
+      sub.textContent = "Получих линк. Уеб приложението не може само да изтегли страницата — изтегли книгата от chitanka като .epub/.fb2 и я отвори с 📂.";
+    } else if (shared) {
+      const blocks = shared.split(/\n\s*\n/).map(t => t.replace(/\s+/g, " ").trim()).filter(t => t.length > 1);
+      if (blocks.length) loadDoc("Споделен текст", blocks); else pasteBox.hidden = false;
     } else {
       pasteBox.hidden = false;
-      sub.textContent = "Няма изпратен текст — постави ръчно или отвори глава от chitanka с бутона „Чети с гласове“.";
+      sub.textContent = IS_EXT
+        ? "Няма изпратен текст — отвори глава от chitanka с бутона „Чети с гласове“, отвори файл или постави текст."
+        : "Отвори книга (.epub, .fb2, .txt) или постави текст.";
     }
     $("paste-go").onclick = () => {
       const txt = pasteEl.value.trim();
       if (!txt) return;
       const blocks = txt.split(/\n\s*\n/).map(t => t.replace(/\s+/g, " ").trim()).filter(t => t.length > 1);
-      pasteBox.hidden = true;
-      doc = { blocks };
-      chapterMap = { nextUrl: null };
-      renderDoc("Поставен текст", blocks);
+      if (blocks.length) loadDoc("Поставен текст", blocks);
     };
   }
   window.__b = play;

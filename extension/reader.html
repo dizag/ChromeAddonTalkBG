@@ -17,10 +17,11 @@
   <button id="b-stop" title="Спри">⏹</button>
   <button id="b-prev" title="Предишен блок">⏮</button>
   <button id="b-next" title="Следващ блок">⏭</button>
+  <button id="b-open" title="Отвори книга от файл (.epub, .fb2, .txt)">📂</button>
   <label class="sl">скорост <input type="range" id="speed" min="0.7" max="2.5" step="0.05" value="1.1"><output id="sv">1,10</output></label>
   <label class="sl">сила <input type="range" id="vol" min="0" max="1" step="0.05" value="0.9"></label>
   <label><input type="checkbox" id="autoscroll" checked> автоплъзгане</label>
-  <label><input type="checkbox" id="stress" checked> удареия (модел 18 MB)</label>
+  <label><input type="checkbox" id="stress" checked> ударения (модел 18 MB)</label>
   <select id="model" title="Модел">
     <option value="bgmtts2q" selected>бърз (15 MB)</option>
     <option value="bgmtts2">качествен (37 MB)</option>
@@ -33,11 +34,15 @@
 <main id="list"></main>
 
 <div id="paste-box" hidden>
-  <textarea id="paste" placeholder="Постави текст за четене…"></textarea>
+  <p class="hint">Отвори книга, изтеглена от chitanka (<b>.epub</b>, <b>.fb2.zip</b> или <b>.txt.zip</b>), или постави текст.</p>
+  <div><button id="open-go" class="big">📂 Отвори файл</button></div>
+  <textarea id="paste" placeholder="…или постави текст за четене тук"></textarea>
   <div><button id="paste-go">Чети поставения текст</button></div>
 </div>
 
+<input type="file" id="file" accept=".epub,.fb2,.zip,.txt,.htm,.html,application/epub+zip,text/plain" hidden>
 <script src="script.js"></script>
+<script src="import.js"></script>
 <script src="reader.js"></script>
 </body>
 </html>

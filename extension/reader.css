@@ -29,3 +29,24 @@ body {
 #paste-box { margin-top: 16px; }
 #paste { width: 100%; min-height: 200px; font: 14px/1.5 Georgia, serif; }
 #b-go-demo { margin-left: 8px; }
+
+/* текуща реплика */
+.vt.cur { background: #ffe9b8; border-radius: 3px; box-shadow: 0 0 0 2px #ffe9b8; }
+@media (prefers-color-scheme: dark) { .vt.cur { background:#4a3b16; box-shadow: 0 0 0 2px #4a3b16; } }
+.bl { margin: 0 0 .7em; }
+#paste-box .hint { font: 14px/1.5 system-ui, sans-serif; }
+#paste-box button.big { font: 600 17px/1.2 system-ui, sans-serif; padding: 12px 18px; margin-bottom: 14px; border-radius: 10px; }
+#install { display: none; font: 600 14px/1.2 system-ui, sans-serif; padding: 6px 12px; }
+#install.show { display: inline-block; }
+#ios-hint { display: none; font: 13px/1.5 system-ui, sans-serif; padding: 8px 10px; margin-top: 8px; border-radius: 6px; background: #e4efe8; }
+#ios-hint.show { display: block; }
+@media (prefers-color-scheme: dark) { #ios-hint { background: #22332a; } }
+body.drag { outline: 3px dashed #2f6f4f; outline-offset: -8px; }
+/* телефон */
+@media (max-width: 600px) {
+  body { padding: 0 10px 96px; font-size: 18px; padding-top: env(safe-area-inset-top); }
+  #toolbar { gap: 6px 8px; padding: 6px 4px; }
+  #toolbar button { font-size: 20px; padding: 8px 12px; min-width: 44px; }
+  #toolbar input[type=range] { width: 110px; }
+  #stat { margin-left: 0; max-width: 100%; text-align: left; flex-basis: 100%; }
+}

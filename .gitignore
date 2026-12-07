@@ -21,3 +21,4 @@ demo-js/
 *.crx
 *.zip
 .key
+/dist/

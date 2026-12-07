@@ -1,0 +1,81 @@
+# Сглобява уеб приложението (GitHub Pages) и пакета на разширението.
+# Моделите се теглят от първоизточниците с проверка на SHA-256 (scripts/prepare-assets.sh),
+# без Git LFS — не харчим LFS трафика на repo-то.
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          persist-credentials: false
+        env:
+          GIT_LFS_SKIP_SMUDGE: "1"
+      - uses: actions/cache@v4
+        with:
+          path: |
+            extension/models
+            extension/stress
+            extension/vendor
+            extension/g2p
+          key: assets-${{ hashFiles('scripts/prepare-assets.sh') }}
+      - name: Модели (проверка/изтегляне)
+        run: scripts/prepare-assets.sh
+      - name: Тестове
+        run: node test_script.js
+      - name: Уеб приложение
+        run: node scripts/build-web.js
+      - name: Пакет на разширението
+        run: scripts/package-extension.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: extension-zip
+          path: dist/glas-bg-extension-*.zip
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist/web
+
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: extension-zip
+      - name: GitHub Release със zip-а
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: gh release create "$TAG" glas-bg-extension-*.zip --repo "$GITHUB_REPOSITORY" --title "$TAG" --notes "Разширение за Chrome/Edge. Инсталация: виж README."

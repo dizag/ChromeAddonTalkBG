@@ -1,0 +1,34 @@
+{
+  "name": "Глас — четец на книги с гласове",
+  "short_name": "Глас",
+  "description": "Чете книги на български с различни гласове за разказвача и героите. Всичко става на устройството ти.",
+  "lang": "bg",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#fbf7ef",
+  "theme_color": "#2f6f4f",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "share_target": {
+    "action": "./",
+    "method": "GET",
+    "params": { "title": "title", "text": "text", "url": "url" }
+  },
+  "file_handlers": [
+    {
+      "action": "./",
+      "accept": {
+        "application/epub+zip": [".epub"],
+        "application/zip": [".zip"],
+        "text/plain": [".txt"],
+        "application/x-fictionbook+xml": [".fb2"]
+      }
+    }
+  ]
+}

@@ -7,12 +7,13 @@
     if (!root) return null;
     const blocks = [];
     const kids = root.querySelectorAll("p, h2, h3, h4, blockquote");
+    const inert = document.implementation.createHTMLDocument("");
     if (kids.length) {
       for (const el of kids) {
         // <br> вътре в <p> = отделни редове (диалогови реплики понякога са така)
-        const html = el.innerHTML.replace(/<br\s*\/?>/gi, "\n");
-        const tmp = document.createElement("div");
-        tmp.innerHTML = html;
+        // клонираме в инертен документ (DOMParser): без изпълнение на onerror/скриптове
+        const tmp = inert.importNode(el, true);
+        for (const br of tmp.querySelectorAll("br")) br.replaceWith("\n");
         for (const line of (tmp.textContent || "").split("\n")) {
           const t = line.replace(/\u00a0/g, " ").replace(/\s+/g, " ").trim();
           if (t && t.length > 1) blocks.push(t);

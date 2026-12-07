@@ -47,7 +47,7 @@ const EXE = findChrome();
   await reader.waitForLoadState("domcontentloaded");
   console.log("reader url:", reader.url().slice(0, 70));
 
-  await reader.waitForFunction(() => document.getElementById("stat") && (/Готово|няма модела|Грешка/.test(document.getElementById("stat").textContent)), null, { timeout: 150000 });
+  await reader.waitForFunction(() => document.getElementById("stat") && (/Моделът за ударения е готов|няма модела|Грешка/.test(document.getElementById("stat").textContent)), null, { timeout: 150000 });
   await reader.waitForFunction(() => document.querySelectorAll("#list .bl").length > 0, null, { timeout: 15000 }).catch(() => {
     console.log("NO .bl — debug:", JSON.stringify(reader ? null : null));
   });
@@ -67,7 +67,7 @@ const EXE = findChrome();
     voices: [...new Set([...document.querySelectorAll("#list .vt")].map(e => e.title.split(" · ")[1]))],
     sub: document.getElementById("sub").textContent,
   }))));
-  if (!/Готово/.test(ready2)) { console.log("NOT READY / ERR"); await ctx.close(); process.exit(1); }
+  if (!/Готово|е готов/.test(ready2)) { console.log("NOT READY / ERR"); await ctx.close(); process.exit(1); }
   await reader.click("#b-play");
   const t0 = Date.now();
   // разходка на главата: 180 s реално време → очакваме ≥150 s синтезиран/изсвирен звук
