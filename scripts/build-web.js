@@ -66,9 +66,9 @@ sub("<title>BG Reader Voices — четец</title>", [
   `<meta name="mobile-web-app-capable" content="yes">`,
   `<meta name="apple-mobile-web-app-title" content="Глас">`,
 ].join("\n"));
-sub(`<div id="ttl">BG Reader Voices</div>`, `<div id="ttl">Глас <button id="install" type="button">⬇ Инсталирай</button></div>`);
+sub(`<h1 id="ttl">BG Reader Voices</h1>`, `<h1 id="ttl">Глас</h1><button id="install" type="button"><span aria-hidden="true">⬇</span> Инсталирай</button>`);
 sub(`<div id="sub">зареждане…</div>`, `<div id="sub">зареждане…</div>
-  <div id="ios-hint">За да го имаш като приложение: натисни <b>Сподели</b> (квадратчето със стрелка) → <b>„Добави към началния екран“</b>. <button id="ios-hint-x" type="button">✕</button></div>`);
+  <div id="ios-hint">За да го имаш като приложение: натисни <b>Сподели</b> (квадратчето със стрелка) → <b>„Добави към началния екран“</b>. <button id="ios-hint-x" type="button" aria-label="Затвори"><span aria-hidden="true">✕</span></button></div>`);
 sub(`<script src="reader.js"></script>`, `<script src="reader.js"></script>\n<script src="pwa.js"></script>`);
 fs.writeFileSync(path.join(OUT, "index.html"), html);
 

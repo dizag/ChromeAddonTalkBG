@@ -1,47 +1,75 @@
-:root { color-scheme: light dark; }
+/* Цветовете са на едно място: светъл/тъмен вариант чрез light-dark() — така тъмната тема не може да бъде
+   презаписана от по-късно правило (така се беше счупила лентата с бутоните на телефон). */
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#fbf7ef, #1e1b16);
+  --fg: light-dark(#26221b, #e8e2d6);
+  --panel: light-dark(#f3ecdd, #262219);
+  --line: light-dark(#d9cfbd, #3a342a);
+  --line-soft: light-dark(#e6dcc8, #3a342a);
+  --hover: light-dark(#f3ecdd, #2a251c);
+  --cur: light-dark(#ffe9b8, #4a3b16);
+  --accent: light-dark(#2f6f4f, #6fbf95);
+  --hint: light-dark(#e4efe8, #22332a);
+  --field: light-dark(#fff, #262219);
+}
 * { box-sizing: border-box; }
 body {
   margin: 0 auto; max-width: 760px; padding: 0 16px 96px;
-  font: 16px/1.65 Georgia, "Times New Roman", serif; background: #fbf7ef; color: #26221b;
+  font: 16px/1.65 Georgia, "Times New Roman", serif; background: var(--bg); color: var(--fg);
 }
-@media (prefers-color-scheme: dark) { body { background: #1e1b16; color: #e8e2d6; } #toolbar { background:#262219; border-color:#3a342a;} #chars { background:#262219; } .blk { border-color:#3a342a; } }
+.vh { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+
 #top { padding: 14px 0 4px; }
-#ttl { font-weight: 700; font-size: 18px; }
-#sub { font-size: 13px; opacity: .75; }
+#ttl { display: inline; margin: 0; font-weight: 700; font-size: 18px; }
+#sub { font-size: 13px; opacity: .8; }
+#sub a { color: inherit; }
+
 #toolbar {
   position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
-  padding: 8px 10px; background: #fbf7ef; border-bottom: 1px solid #d9cfbd; font: 13px/1.4 system-ui, sans-serif;
+  padding: 8px 10px; background: var(--bg); border-bottom: 1px solid var(--line); font: 13px/1.4 system-ui, sans-serif;
 }
 #toolbar button { font-size: 16px; padding: 4px 10px; cursor: pointer; }
-#toolbar .sl { display: flex; align-items: center; gap: 4px; }
-#toolbar input[type=range] { width: 90px; }
-#stat { margin-left: auto; opacity: .8; max-width: 45%; text-align: right; }
-#chars { padding: 6px 10px; font: 13px/1.5 system-ui, sans-serif; background:#f3ecdd; border-radius: 6px; margin-top:8px;}
-#chars select { font: 12px system-ui; margin: 0 8px 0 2px; }
-#chars .sp { display: inline-block; margin: 2px 12px 2px 0; white-space: nowrap; }
-#list { margin-top: 10px; }
-.blk { margin: 0 0 2px; padding: 10px 12px; border-radius: 8px; cursor: pointer; border: 1px solid transparent; }
-.blk .who { font: 11px/1.4 system-ui, sans-serif; text-transform: uppercase; letter-spacing: .04em; opacity: .55; margin-bottom: 2px; }
-.blk:hover { background: #f3ecdd; }
-.blk.cur { background: #ffe9b8; border-color: #d9b968; }
-.blk.dlg { border-left: 3px solid #b98a3a; }
-@media (prefers-color-scheme: dark) { .blk.cur { background:#4a3b16; } .blk:hover { background:#2a251c; } }
-#paste-box { margin-top: 16px; }
-#paste { width: 100%; min-height: 200px; font: 14px/1.5 Georgia, serif; }
-#b-go-demo { margin-left: 8px; }
+#toolbar label { display: inline-flex; align-items: center; gap: 4px; }
+#toolbar input[type=range] { width: 90px; accent-color: var(--accent); }
+#toolbar input[type=checkbox] { accent-color: var(--accent); }
+#stat { margin-left: auto; opacity: .85; max-width: 45%; text-align: right; }
 
+#chars { padding: 6px 10px; font: 13px/1.5 system-ui, sans-serif; background: var(--panel); border-radius: 6px; margin-top: 8px; }
+#chars .sp { display: inline-block; margin: 2px 12px 2px 0; white-space: nowrap; }
+#chars .v { opacity: .75; }
+
+#list { margin-top: 10px; }
+.bl { margin: 0 0 .7em; content-visibility: auto; contain-intrinsic-size: auto 6lh; }
 /* текуща реплика */
-.vt.cur { background: #ffe9b8; border-radius: 3px; box-shadow: 0 0 0 2px #ffe9b8; }
-@media (prefers-color-scheme: dark) { .vt.cur { background:#4a3b16; box-shadow: 0 0 0 2px #4a3b16; } }
-.bl { margin: 0 0 .7em; }
-#paste-box .hint { font: 14px/1.5 system-ui, sans-serif; }
+.vt.cur { background: var(--cur); border-radius: 3px; box-shadow: 0 0 0 2px var(--cur); }
+@media (forced-colors: active) { .vt.cur { outline: 2px solid Highlight; } }
+
+#paste-box { margin-top: 16px; }
+#paste-box .hint { display: block; font: 14px/1.5 system-ui, sans-serif; margin: 0 0 1em; }
 #paste-box button.big { font: 600 17px/1.2 system-ui, sans-serif; padding: 12px 18px; margin-bottom: 14px; border-radius: 10px; }
-#install { display: none; font: 600 14px/1.2 system-ui, sans-serif; padding: 6px 12px; }
+#paste { width: 100%; min-height: 200px; font: 16px/1.5 Georgia, serif; background: var(--field); color: inherit; border: 1px solid var(--line); border-radius: 6px; padding: 8px; }
+
+#install { display: none; font: 600 14px/1.2 system-ui, sans-serif; padding: 6px 12px; margin-left: 8px; vertical-align: middle; }
 #install.show { display: inline-block; }
-#ios-hint { display: none; font: 13px/1.5 system-ui, sans-serif; padding: 8px 10px; margin-top: 8px; border-radius: 6px; background: #e4efe8; }
+#ios-hint { display: none; font: 13px/1.5 system-ui, sans-serif; padding: 8px 10px; margin-top: 8px; border-radius: 6px; background: var(--hint); }
 #ios-hint.show { display: block; }
-@media (prefers-color-scheme: dark) { #ios-hint { background: #22332a; } }
-body.drag { outline: 3px dashed #2f6f4f; outline-offset: -8px; }
+body.drag { outline: 3px dashed var(--accent); outline-offset: -8px; }
+
+/* търсене в chitanka (уеб приложението) */
+#cb { margin-bottom: 18px; }
+#cb .cb-row { display: flex; gap: 8px; }
+#cb-q { flex: 1; min-width: 0; font: 17px/1.3 system-ui, sans-serif; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--field); color: inherit; }
+#cb .cb-row button.big { margin-bottom: 0; }
+#cb-st { font: 15px/1.4 system-ui, sans-serif; opacity: .8; margin: 8px 0 0; }
+#cb-st:empty { display: none; }
+#cb-res { font: 15px/1.4 system-ui, sans-serif; margin-top: 6px; }
+#cb-res :is(h2, h3) { font: 600 13px system-ui, sans-serif; text-transform: uppercase; letter-spacing: .04em; opacity: .8; margin: 14px 0 4px; }
+#cb-res h2.person { font-size: 16px; text-transform: none; letter-spacing: 0; opacity: 1; }
+#cb-res button.it { display: block; width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--line-soft); padding: 10px 4px; font: inherit; color: inherit; cursor: pointer; }
+#cb-res button.it:hover { background: var(--hover); }
+#cb-res .meta { display: block; font-size: 13px; opacity: .75; }
+
 /* телефон */
 @media (max-width: 600px) {
   body { padding: 0 10px 96px; font-size: 18px; padding-top: env(safe-area-inset-top); }
@@ -50,16 +78,5 @@ body.drag { outline: 3px dashed #2f6f4f; outline-offset: -8px; }
   #toolbar input[type=range] { width: 110px; }
   #stat { margin-left: 0; max-width: 100%; text-align: left; flex-basis: 100%; }
 }
-/* търсене в chitanka (уеб приложението) */
-#cb { margin-bottom: 18px; }
-#cb .cb-row { display: flex; gap: 8px; }
-#cb-q { flex: 1; min-width: 0; font: 17px/1.3 system-ui, sans-serif; padding: 10px 12px; border-radius: 10px; border: 1px solid #c9bfa9; }
-#cb .cb-row button.big { margin-bottom: 0; }
-#cb-res { font: 15px/1.4 system-ui, sans-serif; margin-top: 10px; }
-#cb-res h3 { font: 600 13px system-ui, sans-serif; text-transform: uppercase; letter-spacing: .04em; opacity: .6; margin: 14px 0 4px; }
-#cb-res button.it { display: block; width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid #e6dcc8; padding: 10px 4px; font: inherit; color: inherit; cursor: pointer; }
-#cb-res button.it:hover { background: #f3ecdd; }
-#cb-res .meta { display: block; font-size: 13px; opacity: .65; }
-#cb-res .msg { opacity: .75; padding: 8px 0; }
-#sub a { color: inherit; }
-@media (prefers-color-scheme: dark) { #cb-q { background:#262219; color:inherit; border-color:#3a342a; } #cb-res button.it { border-color:#3a342a; } #cb-res button.it:hover { background:#2a251c; } }
+/* iPhone/iPad увеличават страницата при фокус на поле под 16px */
+@media (pointer: coarse) { #model { font-size: 16px; } }

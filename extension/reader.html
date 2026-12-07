@@ -3,48 +3,55 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
 <title>BG Reader Voices — четец</title>
 <link rel="stylesheet" href="reader.css">
 </head>
 <body>
 <header id="top">
-  <div id="ttl">BG Reader Voices</div>
+  <h1 id="ttl">BG Reader Voices</h1>
   <div id="sub">зареждане…</div>
 </header>
 
-<div id="toolbar">
-  <button id="b-play" title="Пусни / пауза (Space)">▶</button>
-  <button id="b-stop" title="Спри">⏹</button>
-  <button id="b-prev" title="Предишен блок">⏮</button>
-  <button id="b-next" title="Следващ блок">⏭</button>
-  <button id="b-open" title="Отвори книга от файл (.epub, .fb2, .txt)">📂</button>
-  <button id="b-find" title="Търси в chitanka" hidden>🔎</button>
-  <label class="sl">скорост <input type="range" id="speed" min="0.7" max="2.5" step="0.05" value="1.1"><output id="sv">1,10</output></label>
+<section id="toolbar" aria-label="Управление">
+  <button id="b-play" type="button" aria-label="Пусни" title="Пусни / пауза (Space)"><span aria-hidden="true">▶</span></button>
+  <button id="b-stop" type="button" aria-label="Спри" title="Спри"><span aria-hidden="true">⏹</span></button>
+  <button id="b-prev" type="button" aria-label="Предишен блок" title="Предишен блок"><span aria-hidden="true">⏮</span></button>
+  <button id="b-next" type="button" aria-label="Следващ блок" title="Следващ блок"><span aria-hidden="true">⏭</span></button>
+  <button id="b-open" type="button" aria-label="Отвори книга от файл" title="Отвори книга от файл (.epub, .fb2, .txt)"><span aria-hidden="true">📂</span></button>
+  <button id="b-find" type="button" aria-label="Търси в chitanka" title="Търси в chitanka" hidden><span aria-hidden="true">🔎</span></button>
+  <label class="sl">скорост <input type="range" id="speed" min="0.7" max="2.5" step="0.05" value="1.1"><output id="sv" for="speed">1,10</output></label>
   <label class="sl">сила <input type="range" id="vol" min="0" max="1" step="0.05" value="0.9"></label>
   <label><input type="checkbox" id="autoscroll" checked> автоплъзгане</label>
   <label><input type="checkbox" id="stress" checked> ударения (модел 18 MB)</label>
-  <select id="model" title="Модел">
+  <label>модел <select id="model">
     <option value="bgmtts2q" selected>бърз (15 MB)</option>
     <option value="bgmtts2">качествен (37 MB)</option>
-  </select>
-  <span id="stat"></span>
-</div>
+  </select></label>
+  <span id="stat" role="status"></span>
+</section>
 
-<div id="chars"><b>Гласове:</b> <span id="chars-list"></span></div>
+<div id="chars" hidden><b>Гласове:</b> <span id="chars-list"></span></div>
 
-<main id="list"></main>
+<main>
+  <div id="list"></div>
 
-<div id="paste-box" hidden>
-  <form id="cb" hidden>
-    <p class="hint">Търси автор или заглавие в <b>chitanka.info</b>:</p>
-    <div class="cb-row"><input id="cb-q" type="search" placeholder="напр. Елин Пелин, Под игото…" autocomplete="off" enterkeyhint="search" maxlength="100"><button id="cb-go" type="submit" class="big">🔎 Търси</button></div>
-    <div id="cb-res"></div>
-  </form>
-  <p class="hint">Отвори книга, изтеглена от chitanka (<b>.epub</b>, <b>.fb2.zip</b> или <b>.txt.zip</b>), или постави текст.</p>
-  <div><button id="open-go" class="big">📂 Отвори файл</button></div>
-  <textarea id="paste" placeholder="…или постави текст за четене тук"></textarea>
-  <div><button id="paste-go">Чети поставения текст</button></div>
-</div>
+  <div id="paste-box" hidden>
+    <search>
+      <form id="cb" hidden>
+        <label for="cb-q" class="hint">Търси автор или заглавие в <b>chitanka.info</b>:</label>
+        <div class="cb-row"><input id="cb-q" type="search" placeholder="напр. Елин Пелин, Под игото…" required minlength="2" maxlength="100" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search"><button id="cb-go" type="submit" class="big"><span aria-hidden="true">🔎</span> Търси</button></div>
+        <p id="cb-st" role="status"></p>
+        <div id="cb-res"></div>
+      </form>
+    </search>
+    <p class="hint">Отвори книга, изтеглена от chitanka (<b>.epub</b>, <b>.fb2.zip</b> или <b>.txt.zip</b>), или постави текст.</p>
+    <div><button id="open-go" type="button" class="big"><span aria-hidden="true">📂</span> Отвори файл</button></div>
+    <label for="paste" class="vh">Текст за четене</label>
+    <textarea id="paste" placeholder="…или постави текст за четене тук"></textarea>
+    <div><button id="paste-go" type="button">Чети поставения текст</button></div>
+  </div>
+</main>
 
 <input type="file" id="file" accept=".epub,.fb2,.zip,.txt,.htm,.html,application/epub+zip,text/plain" hidden>
 <script src="script.js"></script>
