@@ -78,4 +78,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
-        run: gh release create "$TAG" glas-bg-extension-*.zip --repo "$GITHUB_REPOSITORY" --title "$TAG" --notes "Разширение за Chrome/Edge. Инсталация: виж README."
+        run: |
+          gh release create "$TAG" glas-bg-extension-*.zip --repo "$GITHUB_REPOSITORY" --title "$TAG" --notes "Разширение за Chrome/Edge. Инсталация - виж README."
