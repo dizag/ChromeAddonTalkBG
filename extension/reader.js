@@ -13,7 +13,17 @@
   const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
   // съобщението в лентата е role=status: пишем само при промяна, за да не се повтаря от екранния четец
-  function setStat(t) { if (stat.textContent !== t) stat.textContent = t; }
+  // „…“ в края = нещо се случва: въртящ се индикатор (и лента, ако знаем колко остава)
+  const spin = $("spin"), prog = $("prog");
+  function setBusy(on, frac) {
+    spin.hidden = !on;
+    prog.hidden = !(on && frac != null && frac < 1);
+    if (!prog.hidden) prog.value = frac;
+  }
+  function setStat(t, frac) {
+    if (stat.textContent !== t) stat.textContent = t;
+    setBusy(t.endsWith("…"), frac);
+  }
   function setPlaying(on) {
     btnPlay.querySelector("use").setAttribute("href", on ? "#i-pause" : "#i-play");
     btnPlay.setAttribute("aria-label", on ? "Пауза" : "Пусни");
@@ -141,6 +151,7 @@
     nowBtn.hidden = false;
   }
   nowBtn.onclick = () => {
+    if (!pasteBox.hidden) showBook();
     const el = hl ? hl.b.els[hl.i] : null;
     if (el) el.scrollIntoView({ block: "center", behavior: reduceMotion.matches ? "auto" : "smooth" });
   };
@@ -165,7 +176,7 @@
   }
 
   function startPlay(fromQ) {
-    if (!ready) { play.mode = "pending"; play.qi = fromQ; setStat("Зареждат се моделите… после четенето тръгва само"); return; }
+    if (!ready) { play.mode = "pending"; play.qi = fromQ; setStat("Моделите се зареждат — четенето ще тръгне само…"); return; }
     resetPlay();
     clearHighlight();
     ensureAC();
@@ -173,6 +184,7 @@
     play.mode = "play"; play.stopped = false;
     play.qi = fromQ; play.at = 0; play.curId++;
     setPlaying(true);
+    setStat("Подготвям гласа…");
     sendBatch(gen);
   }
 
@@ -184,6 +196,7 @@
     savePos(play.qi - 1);
     play.curId++;
     const id = play.curId;
+    setBusy(true); // синтезът на блока — до първия звук
     worker.postMessage({
       type: "synth", id, text: b.text,
       speed: +speedEl.value, useStress: stressEl.checked, noLex: false, voice: NARR,
@@ -256,7 +269,11 @@
     worker = new Worker("js/worker.js", { type: "module" });
     worker.onmessage = ({ data: m }) => {
       const gen = play.gen;
-      if (m.type === "status") { setStat(m.text); return; }
+      if (m.type === "status") {
+        // фоновото теглене на модела за ударения не бива да скрива индикатора на синтеза
+        if (play.mode === "play" && !spin.hidden && !m.text.endsWith("…")) { stat.textContent = m.text; return; }
+        setStat(m.text, m.frac); return;
+      }
       if (m.type === "ready") {
         ready = true; setStat("Готово (" + m.secs + " s, " + m.model + ")");
         worker.postMessage({ type: "stress" });
@@ -266,6 +283,7 @@
       if (m.type === "error") { setStat("Грешка: " + m.msg); play.mode = "idle"; setPlaying(false); return; }
       if (play.mode !== "play" || m.id !== play.curId) return;
       if (m.type === "chunk") {
+        if (stat.textContent === "Подготвям гласа…") setStat(""); else setBusy(false);
         play.audioSec = (play.audioSec || 0) + m.wav.length / m.sr;
         const b = play.curB, text = m.text;
         const buf = AC.createBuffer(1, m.wav.length, m.sr);
@@ -297,10 +315,10 @@
   btnPlay.onclick = () => {
     if (!doc) return;
     ensureAC(); // в рамките на жеста (iOS/Android иначе не пускат звук)
-    if (play.mode === "play") { resetPlay(); play.mode = "pause"; setPlaying(false); savePos(Math.max(0, play.qi - 1)); setStat("Пауза — ▶ продължава оттам"); return; }
+    if (play.mode === "play") { resetPlay(); play.mode = "pause"; setPlaying(false); setBusy(false); savePos(Math.max(0, play.qi - 1)); setStat("Пауза — ▶ продължава оттам"); return; }
     startPlay(play.mode === "pause" ? Math.max(0, play.qi - 1) : 0);
   };
-  btnStop.onclick = () => { resetPlay(); play.mode = "idle"; setPlaying(false); clearHighlight(); setStat(""); };
+  btnStop.onclick = () => { resetPlay(); play.mode = "idle"; setPlaying(false); clearHighlight(); setStat(ready ? "" : stat.textContent); };
   btnPrev.onclick = () => { if (play.mode !== "idle") startPlay(Math.max(0, play.qi - 2)); };
   btnNext.onclick = () => { if (play.mode !== "idle") startPlay(Math.min(play.queue.length - 1, play.qi)); };
   volEl.oninput = () => { if (master) master.gain.value = +volEl.value; };
@@ -394,7 +412,26 @@
     ul.replaceChildren(...items);
     $("recent-card").hidden = !items.length;
   }
-  function showLibrary() { pasteBox.hidden = false; renderHome(); }
+  // „Книги“ върху отворена книга: текстът се скрива (иначе библиотеката е под хиляди абзаци),
+  // а „Обратно“ / второ „Книги“ връща на същото място. Четенето продължава и докато е скрит.
+  const metaEl = $("meta"), backEl = $("back"), btnBooks = $("b-books");
+  let libY = 0;
+  function showLibrary() {
+    if (doc && pasteBox.hidden) libY = window.scrollY;
+    pasteBox.hidden = false;
+    list.hidden = metaEl.hidden = !!doc;
+    backEl.hidden = !doc;
+    if (doc) $("back-t").textContent = doc.title;
+    btnBooks.setAttribute("aria-expanded", "true");
+    renderHome();
+  }
+  function showBook(y) {
+    pasteBox.hidden = true;
+    list.hidden = metaEl.hidden = false;
+    btnBooks.setAttribute("aria-expanded", "false");
+    if (y != null) window.scrollTo(0, y);
+  }
+  $("b-back").onclick = () => { showBook(libY); btnPlay.focus({ preventScroll: true }); };
 
   // ---------- книга от файл ----------
   const fileEl = $("file");
@@ -402,7 +439,7 @@
     resetPlay(); play.mode = "idle"; setPlaying(false); clearHighlight();
     // фокусът е бил в скритото поле → премести го на „Пусни“, иначе клавиатурата/екранният четец губят място
     const hadFocus = pasteBox.contains(document.activeElement);
-    pasteBox.hidden = true;
+    showBook();
     doc = { title, blocks, source: meta.source || null };
     chapterMap = { nextUrl: null };
     renderDoc(title, blocks);
@@ -424,11 +461,12 @@
   }
   $("open-go").onclick = () => fileEl.click();
   // „Книги“: екранът за търсене / файл / поставяне (и докато се чете книга)
-  $("b-books").onclick = () => {
+  btnBooks.onclick = () => {
+    if (doc && !pasteBox.hidden) { showBook(libY); return; }
     showLibrary();
     const f = cbForm.hidden ? $("open-go") : cbQ;
     f.focus({ preventScroll: true });
-    pasteBox.scrollIntoView({ block: "start", behavior: reduceMotion.matches ? "auto" : "smooth" });
+    window.scrollTo(0, 0);
   };
   fileEl.onchange = () => { openFile(fileEl.files[0]); fileEl.value = ""; };
   document.addEventListener("dragover", e => { e.preventDefault(); document.body.classList.add("drag"); });
@@ -454,7 +492,7 @@
     if (!r.ok) { let m = ""; try { m = (await r.json()).error; } catch (e) {} throw new Error(m || "chitanka не отговаря (" + r.status + ")"); }
     return r;
   }
-  function cbMsg(t, clear = true) { cbSt.textContent = t; if (clear) cbRes.replaceChildren(); }
+  function cbMsg(t, clear = true) { cbSt.textContent = t; cbSt.classList.toggle("busy", t.endsWith("…")); if (clear) cbRes.replaceChildren(); }
   function cbItem(title, meta, onclick) {
     const b = el("button", "it"); b.type = "button";
     b.append(document.createTextNode(title));
