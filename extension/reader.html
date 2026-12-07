@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="bg">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BG Reader Voices — четец</title>
+<link rel="stylesheet" href="reader.css">
+</head>
+<body>
+<header id="top">
+  <div id="ttl">BG Reader Voices</div>
+  <div id="sub">зареждане…</div>
+</header>
+
+<div id="toolbar">
+  <button id="b-play" title="Пусни / пауза (Space)">▶</button>
+  <button id="b-stop" title="Спри">⏹</button>
+  <button id="b-prev" title="Предишен блок">⏮</button>
+  <button id="b-next" title="Следващ блок">⏭</button>
+  <label class="sl">скорост <input type="range" id="speed" min="0.7" max="2.5" step="0.05" value="1.1"><output id="sv">1,10</output></label>
+  <label class="sl">сила <input type="range" id="vol" min="0" max="1" step="0.05" value="0.9"></label>
+  <label><input type="checkbox" id="autoscroll" checked> автоплъзгане</label>
+  <label><input type="checkbox" id="stress" checked> удареия (модел 18 MB)</label>
+  <select id="model" title="Модел">
+    <option value="bgmtts2q" selected>бърз (15 MB)</option>
+    <option value="bgmtts2">качествен (37 MB)</option>
+  </select>
+  <span id="stat"></span>
+</div>
+
+<div id="chars"><b>Гласове:</b> <span id="chars-list"></span></div>
+
+<main id="list"></main>
+
+<div id="paste-box" hidden>
+  <textarea id="paste" placeholder="Постави текст за четене…"></textarea>
+  <div><button id="paste-go">Чети поставения текст</button></div>
+</div>
+
+<script src="script.js"></script>
+<script src="reader.js"></script>
+</body>
+</html>

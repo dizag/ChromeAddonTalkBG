@@ -1,0 +1,22 @@
+# Chrome/тестово.smithки
+node_modules/
+venv/
+.pw-profile/
+.pw-profile2/
+*.log
+.DS_Store
+
+# Оригинално web-демо (3rd-party суровина — не е за redistribute тук)
+demo-js/
+
+# Тежести: в git са само ако ползвате Git LFS (вж. .gitattributes).
+# Без LFS те идват чрез scripts/prepare-assets.sh.
+
+# локални копия на външни неща — не са за repo
+/demo-js/
+/models/
+/venv/
+/node_modules/
+/.chrome-test-profile/
+*.crx
+*.zip

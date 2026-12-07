@@ -1,0 +1,15 @@
+{
+  "name": "glas-bg",
+  "version": "0.1.0",
+  "description": "Local-first Bulgarian audiobook reader (Chrome extension + tests). TTS runs fully in-browser.",
+  "license": "MIT",
+  "scripts": {
+    "assets": "scripts/prepare-assets.sh",
+    "test": "node test_script.js",
+    "test:e2e": "node test_e2e.js",
+    "test:site": "node test_e2e2.js"
+  },
+  "dependencies": {
+    "playwright-core": "^1.65.2"
+  }
+}

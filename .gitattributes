@@ -1,0 +1,10 @@
+*.wasm filter=lfs diff=lfs merge=lfs -text
+*.mjs filter=lfs diff=lfs merge=lfs -text
+*.tsv.gz filter=lfs diff=lfs merge=lfs -text
+*.whl filter=lfs diff=lfs merge=lfs -text
+*.onnx filter=lfs diff=lfs merge=lfs -text
+*.onnx.part* filter=lfs diff=lfs merge=lfs -text
+extension/models/**
+extension/stress/**
+extension/vendor/**
+extension/g2p/**

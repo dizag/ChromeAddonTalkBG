@@ -1,0 +1,50 @@
+{
+  "manifest_version": 3,
+  "name": "BG Reader Voices — четене на книги с пет гласа",
+  "version": "0.1.0",
+  "description": "Чете книги на български локално с модела bgmtts2: разказвачът и персонажите се разпознават и се четат с различни гласове.",
+  "minimum_chrome_version": "116",
+  "permissions": [
+    "storage"
+  ],
+  "host_permissions": [
+    "https://chitanka.info/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "BG Reader Voices — отвори четеца"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://chitanka.info/text/*",
+        "http://chitanka.info/text/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "css": [
+        "content.css"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "reader.html",
+        "reader.js",
+        "reader.css",
+        "script.js"
+      ],
+      "matches": [
+        "<all_urls>"
+      ]
+    }
+  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; object-src 'self'"
+  }
+}
