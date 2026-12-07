@@ -11,7 +11,7 @@ const EXT = path.join(ROOT, "extension");
 const WEB = path.join(ROOT, "web");
 const OUT = path.join(ROOT, "dist", "web");
 
-const fromExt = ["reader.css", "reader.js", "script.js", "import.js", "js", "models", "stress", "g2p", "vendor"];
+const fromExt = ["reader.css", "fonts", "reader.js", "script.js", "import.js", "js", "models", "stress", "g2p", "vendor"];
 const fromWeb = ["manifest.webmanifest", "pwa.js", "privacy.html", "icons"];
 
 // LFS-пойнтър вместо модел = синтезът няма да тръгне; по-добре да спрем тук
@@ -74,7 +74,7 @@ fs.writeFileSync(path.join(OUT, "index.html"), html);
 
 // service worker: версия = хеш на приложението; моделите не влизат в предварителния кеш (теглят се при нужда)
 const shell = ["./", "index.html", "reader.css", "reader.js", "script.js", "import.js", "pwa.js", "manifest.webmanifest",
-  "privacy.html", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png",
+  "privacy.html", "fonts/literata-cyrillic-wght-normal.woff2", "fonts/literata-latin-wght-normal.woff2", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png",
   ...fs.readdirSync(path.join(OUT, "js"), { recursive: true }).filter(f => f.endsWith(".js")).map(f => "js/" + f.split(path.sep).join("/"))];
 const h = crypto.createHash("sha256");
 for (const f of shell) if (f !== "./") h.update(f).update(fs.readFileSync(path.join(OUT, f)));

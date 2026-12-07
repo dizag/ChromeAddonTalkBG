@@ -13,21 +13,40 @@
   <div id="sub">зареждане…</div>
 </header>
 
+<!-- иконите: един SVG спрайт, цвят = currentColor (следва темата и forced-colors) -->
+<svg class="sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z" fill="currentColor"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6.5" y="5" width="4" height="14" rx="1.2" fill="currentColor"/><rect x="13.5" y="5" width="4" height="14" rx="1.2" fill="currentColor"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="2" fill="currentColor"/></symbol>
+  <symbol id="i-prev" viewBox="0 0 24 24"><path d="M18 6.5v11a.8.8 0 0 1-1.25.66L9.5 13a1.2 1.2 0 0 1 0-2l7.25-5.16A.8.8 0 0 1 18 6.5z" fill="currentColor"/><rect x="6" y="6" width="2.2" height="12" rx="1.1" fill="currentColor"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="M6 6.5v11a.8.8 0 0 0 1.25.66L14.5 13a1.2 1.2 0 0 0 0-2L7.25 5.84A.8.8 0 0 0 6 6.5z" fill="currentColor"/><rect x="15.8" y="6" width="2.2" height="12" rx="1.1" fill="currentColor"/></symbol>
+  <symbol id="i-open" viewBox="0 0 24 24"><path d="M3.5 7.5A1.5 1.5 0 0 1 5 6h4l2 2h8a1.5 1.5 0 0 1 1.5 1.5v8A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+  <symbol id="i-find" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m15 15 5 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-set" viewBox="0 0 24 24"><g stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2" fill="none"/><circle cx="9" cy="17" r="2" fill="none"/></g></symbol>
+</svg>
+
 <section id="toolbar" aria-label="Управление">
-  <button id="b-play" type="button" aria-label="Пусни" title="Пусни / пауза (Space)"><span aria-hidden="true">▶</span></button>
-  <button id="b-stop" type="button" aria-label="Спри" title="Спри"><span aria-hidden="true">⏹</span></button>
-  <button id="b-prev" type="button" aria-label="Предишен блок" title="Предишен блок"><span aria-hidden="true">⏮</span></button>
-  <button id="b-next" type="button" aria-label="Следващ блок" title="Следващ блок"><span aria-hidden="true">⏭</span></button>
-  <button id="b-open" type="button" aria-label="Отвори книга от файл" title="Отвори книга от файл (.epub, .fb2, .txt)"><span aria-hidden="true">📂</span></button>
-  <button id="b-find" type="button" aria-label="Търси в chitanka" title="Търси в chitanka" hidden><span aria-hidden="true">🔎</span></button>
-  <label class="sl">скорост <input type="range" id="speed" min="0.7" max="2.5" step="0.05" value="1.1"><output id="sv" for="speed">1,10</output></label>
-  <label class="sl">сила <input type="range" id="vol" min="0" max="1" step="0.05" value="0.9"></label>
-  <label><input type="checkbox" id="autoscroll" checked> автоплъзгане</label>
-  <label><input type="checkbox" id="stress" checked> ударения (модел 18 MB)</label>
-  <label>модел <select id="model">
-    <option value="bgmtts2q" selected>бърз (15 MB)</option>
-    <option value="bgmtts2">качествен (37 MB)</option>
-  </select></label>
+  <div class="grp">
+    <button id="b-play" class="ib play" type="button" aria-label="Пусни" title="Пусни / пауза (Space)"><svg aria-hidden="true"><use href="#i-play"/></svg></button>
+    <button id="b-prev" class="ib" type="button" aria-label="Предишен блок" title="Предишен блок"><svg aria-hidden="true"><use href="#i-prev"/></svg></button>
+    <button id="b-next" class="ib" type="button" aria-label="Следващ блок" title="Следващ блок"><svg aria-hidden="true"><use href="#i-next"/></svg></button>
+    <button id="b-stop" class="ib" type="button" aria-label="Спри" title="Спри"><svg aria-hidden="true"><use href="#i-stop"/></svg></button>
+  </div>
+  <div class="grp end">
+    <button id="b-open" class="ib" type="button" aria-label="Отвори книга от файл" title="Отвори книга от файл (.epub, .fb2, .txt)"><svg aria-hidden="true"><use href="#i-open"/></svg></button>
+    <button id="b-find" class="ib" type="button" aria-label="Търси в chitanka" title="Търси в chitanka" hidden><svg aria-hidden="true"><use href="#i-find"/></svg></button>
+    <button id="b-set" class="ib" type="button" aria-label="Настройки" title="Настройки" popovertarget="settings" aria-expanded="false"><svg aria-hidden="true"><use href="#i-set"/></svg></button>
+  </div>
+  <div id="settings" popover>
+    <label class="sl speed">скорост <input type="range" id="speed" min="0.7" max="2.5" step="0.05" value="1.1"><output id="sv" for="speed">1,10</output></label>
+    <label class="sl">сила на звука <input type="range" id="vol" min="0" max="1" step="0.05" value="0.9"></label>
+    <label class="ck"><input type="checkbox" id="autoscroll" checked> следвай текста при четене</label>
+    <label class="ck"><input type="checkbox" id="stress" checked> ударения (модел 18 MB)</label>
+    <label class="sl">глас <select id="model">
+      <option value="bgmtts2q" selected>бърз (15 MB)</option>
+      <option value="bgmtts2">качествен (37 MB)</option>
+    </select></label>
+  </div>
   <span id="stat" role="status"></span>
 </section>
 
@@ -40,13 +59,13 @@
     <search>
       <form id="cb" hidden>
         <label for="cb-q" class="hint">Търси автор или заглавие в <b>chitanka.info</b>:</label>
-        <div class="cb-row"><input id="cb-q" type="search" placeholder="напр. Елин Пелин, Под игото…" required minlength="2" maxlength="100" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search"><button id="cb-go" type="submit" class="big"><span aria-hidden="true">🔎</span> Търси</button></div>
+        <div class="cb-row"><input id="cb-q" type="search" placeholder="напр. Елин Пелин, Под игото…" required minlength="2" maxlength="100" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search"><button id="cb-go" type="submit" class="big"><svg aria-hidden="true" class="ic"><use href="#i-find"/></svg> Търси</button></div>
         <p id="cb-st" role="status"></p>
         <div id="cb-res"></div>
       </form>
     </search>
     <p class="hint">Отвори книга, изтеглена от chitanka (<b>.epub</b>, <b>.fb2.zip</b> или <b>.txt.zip</b>), или постави текст.</p>
-    <div><button id="open-go" type="button" class="big"><span aria-hidden="true">📂</span> Отвори файл</button></div>
+    <div><button id="open-go" type="button" class="big"><svg aria-hidden="true" class="ic"><use href="#i-open"/></svg> Отвори файл</button></div>
     <label for="paste" class="vh">Текст за четене</label>
     <textarea id="paste" placeholder="…или постави текст за четене тук"></textarea>
     <div><button id="paste-go" type="button">Чети поставения текст</button></div>

@@ -6,12 +6,16 @@
   const speedEl = $("speed"), volEl = $("vol"), stressEl = $("stress"), modelEl = $("model");
   const pasteBox = $("paste-box"), pasteEl = $("paste");
   const charsEl = $("chars"), charsList = $("chars-list");
+  // настройките са popover; без поддръжка (стари браузъри) остават видими в лентата
+  const setEl = $("settings"), btnSet = $("b-set");
+  if (!Object.hasOwn(HTMLElement.prototype, "popover")) { setEl.removeAttribute("popover"); btnSet.hidden = true; }
+  else setEl.addEventListener("toggle", e => btnSet.setAttribute("aria-expanded", e.newState === "open"));
   const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
   // съобщението в лентата е role=status: пишем само при промяна, за да не се повтаря от екранния четец
   function setStat(t) { if (stat.textContent !== t) stat.textContent = t; }
   function setPlaying(on) {
-    btnPlay.firstElementChild.textContent = on ? "⏸" : "▶";
+    btnPlay.querySelector("use").setAttribute("href", on ? "#i-pause" : "#i-play");
     btnPlay.setAttribute("aria-label", on ? "Пауза" : "Пусни");
   }
 
@@ -437,7 +441,7 @@
       openChitanka(ref.kind, ref.id);
     } else if (shared && /^https?:\/\/\S+$/.test(shared)) {
       pasteBox.hidden = false;
-      sub.textContent = "Получих линк. Уеб приложението не може само да изтегли страницата — изтегли книгата от chitanka като .epub/.fb2 и я отвори с 📂.";
+      sub.textContent = "Получих линк. Уеб приложението не може само да изтегли страницата — изтегли книгата от chitanka като .epub/.fb2 и я отвори с бутона „Отвори файл“.";
     } else if (shared) {
       const blocks = shared.split(/\n\s*\n/).map(t => t.replace(/\s+/g, " ").trim()).filter(t => t.length > 1);
       if (blocks.length) loadDoc("Споделен текст", blocks); else pasteBox.hidden = false;
