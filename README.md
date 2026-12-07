@@ -52,7 +52,7 @@ machine. Status: working prototype, tested on macOS + Chrome 120+.
    (локално: `python3 -m http.server 8765 -d dist/web`).
 5. Пакет за магазина: `scripts/package-extension.sh` → `dist/*.zip`.
 6. Посредник към chitanka: `cd worker && npx wrangler login && npx wrangler deploy`.
-   Полученият адрес (`https://glas-chitanka.<акаунт>.workers.dev`) се задава като
+   Полученият адрес (`https://api.bg-read.workers.dev`) се задава като
    GitHub променлива `GLAS_API` (Settings → Secrets and variables → Actions →
    Variables) или локално: `GLAS_API=… node scripts/build-web.js`.
    Локален тест: `npx wrangler dev --port 8790` и `GLAS_API=http://127.0.0.1:8790`.

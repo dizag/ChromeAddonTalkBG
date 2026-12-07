@@ -41,7 +41,7 @@ jobs:
       - name: Уеб приложение
         env:
           # адресът на посредника към chitanka (worker/); празно = без търсене в chitanka
-          GLAS_API: ${{ vars.GLAS_API }}
+          GLAS_API: ${{ vars.GLAS_API || 'https://api.bg-read.workers.dev' }}
         run: node scripts/build-web.js
       - name: Пакет на разширението
         run: scripts/package-extension.sh

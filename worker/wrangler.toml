@@ -1,6 +1,6 @@
 # Посредник към chitanka.info за уеб приложението „Глас“.
 # Публикуване: cd worker && npx wrangler deploy
-name = "glas-chitanka"
+name = "api"
 main = "index.js"
 compatibility_date = "2025-01-01"
 workers_dev = true
