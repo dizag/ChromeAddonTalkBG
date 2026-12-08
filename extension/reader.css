@@ -110,6 +110,21 @@ body {
 #meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 6px 0 0; min-height: 1.4em; font: 13px/1.4 var(--ui); opacity: .7; }
 
 #list { margin-top: 10px; }
+main { position: relative; }
+#find { margin-top: 12px; }
+#find[hidden], #here[hidden] { display: none; }
+#find .ic { width: 20px; height: 20px; flex: none; }
+#find-q { flex: 1; min-width: 0; font: 17px/1.3 var(--ui); padding: 11px 0; border: 0; background: none; color: inherit; outline: none; }
+#find-st { margin: 10px 2px 6px; font: 13px/1.4 var(--ui); opacity: .75; }
+#find-st:empty { display: none; }
+#find-res { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+#find-res button { display: flex; gap: 12px; align-items: baseline; width: 100%; text-align: left; padding: 10px 12px; border: 1px solid var(--line-soft); border-radius: 10px; background: var(--bg); color: inherit; font: 15px/1.45 var(--read); cursor: pointer; }
+#find-res button > span:first-child { flex: 1; min-width: 0; }
+#find-res mark { background: color-mix(in srgb, var(--accent) 22%, transparent); color: inherit; border-radius: 2px; padding: 0 1px; }
+#find-res .pct { flex: none; font: 12px/1 var(--ui); opacity: .6; font-variant-numeric: tabular-nums; }
+@media (hover: hover) { #find-res button:hover { background: var(--hover); } }
+#here { position: absolute; right: 0; z-index: 2; display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px 7px 10px; border: 0; border-radius: 999px; background: var(--accent); color: var(--on-accent); font: 600 14px/1 var(--ui); cursor: pointer; box-shadow: 0 2px 10px rgb(0 0 0 / .18); }
+#here svg { width: 16px; height: 16px; }
 .bl { margin: 0 0 .7em; content-visibility: auto; contain-intrinsic-size: auto 6lh; }
 /* абзацът, който се чете — черта отляво; текущата реплика — оцветена */
 .bl { padding-left: 12px; border-left: 3px solid transparent; margin-left: -15px; transition: border-color .2s; }
@@ -211,6 +226,11 @@ body.drag { outline: 3px dashed var(--accent); outline-offset: -8px; }
   #info { order: -1; }
   #toolbar .end { gap: 4px; }
   .bl { margin-left: -8px; padding-left: 5px; }
+}
+@media (max-width: 430px) {
+  /* 7 бутона на един ред: „Книги“ остава само с икона (името е в title и за екранните четци) */
+  #b-books { padding: 0; min-inline-size: 44px; justify-content: center; }
+  #b-books .t { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 /* iPhone/iPad увеличават страницата при фокус на поле под 16px */
 @media (pointer: coarse) { #model { font-size: 16px; } }

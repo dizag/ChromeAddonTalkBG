@@ -36,7 +36,8 @@
     <button id="b-stop" class="ib" type="button" aria-label="Спри" title="Спри"><svg aria-hidden="true"><use href="#i-stop"/></svg></button>
   </div>
   <div class="grp end">
-    <button id="b-books" class="ib lbl" type="button" title="Намери книга, отвори файл или постави текст" aria-controls="paste-box" aria-expanded="false"><svg aria-hidden="true"><use href="#i-book"/></svg> Книги</button>
+    <button id="b-find" class="ib" type="button" hidden aria-label="Търси в книгата" title="Търси в книгата" aria-controls="find" aria-expanded="false"><svg aria-hidden="true"><use href="#i-find"/></svg></button>
+    <button id="b-books" class="ib lbl" type="button" title="Намери книга, отвори файл или постави текст" aria-controls="paste-box" aria-expanded="false"><svg aria-hidden="true"><use href="#i-book"/></svg> <span class="t">Книги</span></button>
     <button id="b-set" class="ib" type="button" aria-label="Настройки" title="Настройки" popovertarget="settings" aria-expanded="false"><svg aria-hidden="true"><use href="#i-set"/></svg></button>
   </div>
   <div id="settings" popover>
@@ -59,7 +60,13 @@
 <p id="meta"><span id="chars" hidden></span><button id="now" type="button" hidden title="Покажи мястото, което се чете"><span class="dot" aria-hidden="true"></span><span id="now-t"></span></button></p>
 
 <main>
+  <section id="find" class="card" hidden aria-label="Търси в книгата">
+    <div class="cb-field"><svg aria-hidden="true" class="ic"><use href="#i-find"/></svg><input id="find-q" type="search" placeholder="Дума или израз от книгата" aria-label="Търси в книгата" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search"></div>
+    <p id="find-st" role="status"></p>
+    <ol id="find-res"></ol>
+  </section>
   <div id="list"></div>
+  <button id="here" type="button" hidden><svg aria-hidden="true"><use href="#i-play"/></svg> Чети оттук</button>
 
   <div id="paste-box" hidden>
     <p id="back" hidden><button id="b-back" type="button"><svg aria-hidden="true" class="ic"><use href="#i-back"/></svg> <span>Обратно към <b id="back-t"></b></span></button></p>

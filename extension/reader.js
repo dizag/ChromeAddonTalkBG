@@ -417,7 +417,8 @@
   const metaEl = $("meta"), backEl = $("back"), btnBooks = $("b-books");
   let libY = 0;
   function showLibrary() {
-    if (doc && pasteBox.hidden) libY = window.scrollY;
+    if (doc && pasteBox.hidden && findEl.hidden) libY = window.scrollY;
+    findEl.hidden = true; btnFind.setAttribute("aria-expanded", "false"); hereBtn.hidden = true;
     pasteBox.hidden = false;
     list.hidden = metaEl.hidden = !!doc;
     backEl.hidden = !doc;
@@ -427,6 +428,7 @@
   }
   function showBook(y) {
     pasteBox.hidden = true;
+    findEl.hidden = true; btnFind.setAttribute("aria-expanded", "false");
     list.hidden = metaEl.hidden = false;
     btnBooks.setAttribute("aria-expanded", "false");
     if (y != null) window.scrollTo(0, y);
@@ -440,6 +442,8 @@
     // фокусът е бил в скритото поле → премести го на „Пусни“, иначе клавиатурата/екранният четец губят място
     const hadFocus = pasteBox.contains(document.activeElement);
     showBook();
+    hereBtn.hidden = true; btnFind.hidden = false;
+    findQ.value = ""; findRes.replaceChildren(); findSt.textContent = "";
     doc = { title, blocks, source: meta.source || null };
     chapterMap = { nextUrl: null };
     renderDoc(title, blocks);
@@ -468,6 +472,70 @@
     f.focus({ preventScroll: true });
     window.scrollTo(0, 0);
   };
+  // ---------- търсене в книгата и „Чети оттук“ ----------
+  const findEl = $("find"), findQ = $("find-q"), findSt = $("find-st"), findRes = $("find-res"), btnFind = $("b-find");
+  const hereBtn = $("here");
+  let findY = 0, findT = 0, hereI = -1;
+  function openFind() {
+    if (!doc) return;
+    if (!pasteBox.hidden) showBook(libY);
+    findY = window.scrollY;
+    findEl.hidden = false; list.hidden = metaEl.hidden = true; hereBtn.hidden = true;
+    btnFind.setAttribute("aria-expanded", "true");
+    window.scrollTo(0, 0);
+    findQ.focus(); findQ.select();
+  }
+  btnFind.onclick = () => { if (findEl.hidden) openFind(); else showBook(findY); };
+  findQ.addEventListener("keydown", e => { if (e.key === "Escape") { e.preventDefault(); showBook(findY); btnFind.focus({ preventScroll: true }); } });
+  findQ.oninput = () => { clearTimeout(findT); findT = setTimeout(runFind, 200); };
+  const plain = b => b.plain ??= b.parts.map(p => p.text).join(" ");
+  function runFind() {
+    const q = findQ.value.trim().toLowerCase();
+    if (q.length < 2) { findRes.replaceChildren(); findSt.textContent = q ? "Напиши поне 2 букви." : ""; return; }
+    const MAX = 100, items = [], total = play.queue.length;
+    let n = 0;
+    for (let i = 0; i < total; i++) {
+      const t = plain(play.queue[i]), at = t.toLowerCase().indexOf(q);
+      if (at < 0) continue;
+      if (++n > MAX) continue;
+      const a = Math.max(0, at - 60), z = at + q.length;
+      const btn = document.createElement("button");
+      btn.type = "button";
+      const txt = document.createElement("span"), mk = document.createElement("mark"), pc = document.createElement("span");
+      mk.textContent = t.slice(at, z);
+      txt.append((a ? "…" : "") + t.slice(a, at), mk, t.slice(z, z + 120) + (z + 120 < t.length ? "…" : ""));
+      pc.className = "pct"; pc.textContent = Math.round(100 * i / total) + "%";
+      btn.append(txt, pc);
+      btn.title = "Чети оттук";
+      btn.onclick = () => readFrom(i);
+      const li = document.createElement("li"); li.append(btn); items.push(li);
+    }
+    findRes.replaceChildren(...items);
+    findSt.textContent = !n ? "Нищо не намерих." : n > MAX ? "Намерени: " + n + " — показани са първите " + MAX + "." : "Намерени: " + n + " — избери мястото, от което да чета.";
+  }
+  // от пасаж i: затваря търсенето/библиотеката, показва мястото и започва да чете
+  function readFrom(i) {
+    const b = play.queue[i];
+    if (!b) return;
+    showBook();
+    hereBtn.hidden = true;
+    ensureAC(); // в рамките на жеста
+    startPlay(i);
+    b.div.classList.add("reading"); hl = { b, i: 0 };
+    b.div.scrollIntoView({ block: "center", behavior: "auto" });
+  }
+  // клик/докосване (или селекция) върху абзац → бутон „Чети оттук“ над него
+  list.addEventListener("click", e => {
+    const div = e.target.closest(".bl");
+    if (!div) return;
+    hereI = play.queue.findIndex(b => b.div === div);
+    if (hereI < 0) return;
+    hereBtn.hidden = false; // първо видим — иначе височината му е 0
+    hereBtn.style.top = Math.max(0, div.offsetTop - hereBtn.offsetHeight - 6) + "px";
+  });
+  hereBtn.onclick = () => readFrom(hereI);
+  document.addEventListener("click", e => { if (!hereBtn.hidden && !e.target.closest("#list, #here")) hereBtn.hidden = true; });
+  document.addEventListener("keydown", e => { if (e.key === "Escape") hereBtn.hidden = true; });
   fileEl.onchange = () => { openFile(fileEl.files[0]); fileEl.value = ""; };
   document.addEventListener("dragover", e => { e.preventDefault(); document.body.classList.add("drag"); });
   document.addEventListener("dragleave", () => document.body.classList.remove("drag"));
