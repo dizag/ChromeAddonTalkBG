@@ -280,7 +280,23 @@
         if (play.mode === "play" || play.mode === "pending") startPlay(play.qi);
         return;
       }
+      if (m.type === "error" && m.id && m.id === hint.id) { stopHint(); return; }
       if (m.type === "error") { setStat("Грешка: " + m.msg); play.mode = "idle"; setPlaying(false); return; }
+      if (m.id && m.id === hint.id) {
+        if (m.type === "done" || m.type === "error") { hint.synthDone = true; hintMaybeEnd(); return; }
+        if (m.type !== "chunk" || doc) return;
+        const buf = AC.createBuffer(1, m.wav.length, m.sr);
+        buf.copyToChannel(m.wav, 0);
+        const src = AC.createBufferSource();
+        src.buffer = buf; src.connect(master);
+        // всяко изречение идва отделно — нареждаме ги едно след друго, иначе звучат едновременно
+        hint.at = Math.max(hint.at, AC.currentTime + 0.05);
+        src.start(hint.at);
+        hint.at += (m.wav.length + 4320) / m.sr;
+        hint.nodes.push(src);
+        src.onended = () => { hint.nodes = hint.nodes.filter(n => n !== src); hintMaybeEnd(); };
+        return;
+      }
       if (play.mode !== "play" || m.id !== play.curId) return;
       if (m.type === "chunk") {
         if (stat.textContent === "Подготвям гласа…") setStat(""); else setBusy(false);
@@ -312,13 +328,37 @@
   }
 
   // управление
+  // без отворена книга „Пусни“ не мълчи: казва какво да направиш (и го пише)
+  // интонацията идва от пунктуацията: „!“ — оживено, „?“ накрая — закачливо нагоре
+  const HINT = "Първо си избери книга! Обещавам да не прескачам скучното… Хмм, или да ти прочета „Общите условия“?";
+  // по-бързо от четенето и с по-къси паузи между изреченията (по подразбиране „…“ спира над секунда)
+  const HINT_SPEED = 1.3, HINT_PARAMS = { endPause: { ".": 0.3, "?": 0.35, "!": 0.3, "…": 0.4, "": 0.3 }, pauseMul: 0.7 };
+  const hint = { id: 0, nodes: [], at: 0, on: false, synthDone: false };
+  // докато подсказката звучи, бутонът е „Пауза“ и я спира; после пак „Пусни“
+  function stopHint() {
+    if (hint.id && worker) worker.postMessage({ type: "cancel", id: hint.id });
+    for (const n of hint.nodes) { try { n.stop(); } catch (e) {} }
+    hint.nodes = []; hint.at = 0; hint.id = 0;
+    if (hint.on) { hint.on = false; if (play.mode !== "play") setPlaying(false); }
+  }
+  function hintMaybeEnd() { if (hint.on && hint.synthDone && !hint.nodes.length) stopHint(); }
+  function sayHint() {
+    setStat("👇 Посочи книга — аз ще я прочета."); // целият HINT не се събира в реда; казва се на глас
+    stopHint();
+    const home = document.querySelector("#samples-card:not([hidden]), #recent-card:not([hidden]), #cb:not([hidden])");
+    if (home) home.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    if (!ready || !worker) return;
+    hint.id = "hint" + Date.now(); hint.on = true; hint.synthDone = false;
+    setPlaying(true);
+    worker.postMessage({ type: "synth", id: hint.id, text: HINT, speed: Math.max(HINT_SPEED, +speedEl.value), useStress: stressEl.checked, noLex: false, voice: VP_M[0], params: HINT_PARAMS });
+  }
   btnPlay.onclick = () => {
-    if (!doc) return;
+    if (!doc) { ensureAC(); if (hint.on) stopHint(); else sayHint(); return; }
     ensureAC(); // в рамките на жеста (iOS/Android иначе не пускат звук)
     if (play.mode === "play") { resetPlay(); play.mode = "pause"; setPlaying(false); setBusy(false); savePos(Math.max(0, play.qi - 1)); setStat("Пауза — ▶ продължава оттам"); return; }
     startPlay(play.mode === "pause" ? Math.max(0, play.qi - 1) : 0);
   };
-  btnStop.onclick = () => { resetPlay(); play.mode = "idle"; setPlaying(false); clearHighlight(); setStat(ready ? "" : stat.textContent); };
+  btnStop.onclick = () => { stopHint(); resetPlay(); play.mode = "idle"; setPlaying(false); clearHighlight(); setStat(ready ? "" : stat.textContent); };
   btnPrev.onclick = () => { if (play.mode !== "idle") startPlay(Math.max(0, play.qi - 2)); };
   btnNext.onclick = () => { if (play.mode !== "idle") startPlay(Math.min(play.queue.length - 1, play.qi)); };
   volEl.oninput = () => { if (master) master.gain.value = +volEl.value; };
@@ -440,6 +480,7 @@
   // ---------- книга от файл ----------
   const fileEl = $("file");
   function loadDoc(title, blocks, note, meta = {}) {
+    stopHint();
     resetPlay(); play.mode = "idle"; setPlaying(false); clearHighlight();
     // фокусът е бил в скритото поле → премести го на „Пусни“, иначе клавиатурата/екранният четец губят място
     const hadFocus = pasteBox.contains(document.activeElement);
