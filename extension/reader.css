@@ -164,6 +164,8 @@ main { position: relative; }
 
 /* плочки: примерни разкази и последно четени */
 .tiles { list-style: none; margin: 10px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); gap: 8px; }
+#samples { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 480px) { #samples .tile { padding: 10px 11px; } #samples .tile b { font-size: 14px; min-width: 0; overflow-wrap: anywhere; hyphens: auto; } #samples .tile span { font-size: 12px; } }
 .tiles li { position: relative; min-width: 0; }
 .tile {
   display: grid; gap: 3px; width: 100%; height: 100%; text-align: left; padding: 12px 14px; border-radius: 10px;

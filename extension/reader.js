@@ -411,6 +411,8 @@
     }
     ul.replaceChildren(...items);
     $("recent-card").hidden = !items.length;
+    // примерните книги са за първия път — щом има какво да продължиш, не пречат
+    $("samples-card").hidden = !(API && !IS_EXT) || items.length > 0;
   }
   // „Книги“ върху отворена книга: текстът се скрива (иначе библиотеката е под хиляди абзаци),
   // а „Обратно“ / второ „Книги“ връща на същото място. Четенето продължава и докато е скрит.
@@ -628,7 +630,6 @@
   }
   if (API && !IS_EXT) {
     cbForm.hidden = false;
-    $("samples-card").hidden = false;
     for (const t of $("samples").querySelectorAll(".tile")) t.onclick = () => openChitanka(t.dataset.kind, t.dataset.id);
     for (const c of cbForm.querySelectorAll(".chip")) c.onclick = () => { cbQ.value = c.textContent; cbSearch(c.textContent); };
     cbForm.onsubmit = e => { e.preventDefault(); const q = cbQ.value.trim(); if (q.length >= 2) cbSearch(q); else cbMsg("Напиши поне 2 букви."); };
