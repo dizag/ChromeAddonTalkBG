@@ -1,6 +1,6 @@
 {
   "manifest_version": 3,
-  "name": "Глас — четене на книги с пет гласа",
+  "name": "Тралала — четене на книги с пет гласа",
   "version": "0.1.0",
   "description": "Чете книги на български локално с модела bgmtts2: разказвачът и персонажите се разпознават и се четат с различни гласове.",
   "icons": {
@@ -20,7 +20,7 @@
     "service_worker": "background.js"
   },
   "action": {
-    "default_title": "Глас — отвори четеца",
+    "default_title": "Тралала — отвори четеца",
     "default_icon": {
       "16": "icons/ext-16.png",
       "32": "icons/ext-32.png"

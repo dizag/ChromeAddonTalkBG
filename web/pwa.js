@@ -1,4 +1,4 @@
-// Глас — уеб приложение: offline кеш, бутон „Инсталирай“, подсказка за iPhone, отваряне на файлове от системата.
+// Тралала — уеб приложение: offline кеш, бутон „Инсталирай“, подсказка за iPhone, отваряне на файлове от системата.
 (() => {
   if ("serviceWorker" in navigator) {
     addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));

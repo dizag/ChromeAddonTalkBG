@@ -55,7 +55,7 @@
   const btn = document.createElement("button");
   btn.id = "bgv-read-btn";
   btn.textContent = "🔊 Чети с гласове";
-  btn.title = "Отвори четеца „Глас“ с текста от тази страница";
+  btn.title = "Отвори четеца „Тралала“ с текста от тази страница";
   btn.addEventListener("click", start);
 
   const anchor = document.getElementById("textstart") || document.querySelector(".text-content-main") || document.querySelector("#content-wrapper");

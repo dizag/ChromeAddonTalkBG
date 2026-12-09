@@ -1,4 +1,4 @@
-# Посредник към chitanka.info за уеб приложението „Глас“.
+# Посредник към chitanka.info за уеб приложението „Тралала“.
 # Публикуване: cd worker && npx wrangler deploy
 name = "api"
 main = "index.js"

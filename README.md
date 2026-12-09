@@ -1,4 +1,4 @@
-# Глас (glas-bg)
+# Тралала (glas-bg)
 
 **EN (TL;DR):** Local-first Bulgarian audiobook reader for Chrome. Reads
 chapters from chitanka.info (or pasted text) with a local neural TTS
@@ -12,7 +12,7 @@ machine. Status: working prototype, tested on macOS + Chrome 120+.
 
 ## Инсталация
 
-### 📱 Телефон (Android, iPhone) и компютър — уеб приложение „Глас“
+### 📱 Телефон (Android, iPhone) и компютър — уеб приложение „Тралала“
 
 Отвори **https://dizag.github.io/ChromeAddonTalkBG/**
 
@@ -25,7 +25,7 @@ machine. Status: working prototype, tested on macOS + Chrome 120+.
 
 - **🔎 Търсене:** напиши автор или заглавие → избери произведение или книга →
   чете се направо от chitanka.
-- **Споделяне (Android):** в Chrome на страница от chitanka → „Сподели“ → „Глас“.
+- **Споделяне (Android):** в Chrome на страница от chitanka → „Сподели“ → „Тралала“.
 - **Файл:** изтеглен от chitanka **EPUB** / **FB2** / **TXT** → 📂.
 
 > chitanka не позволява на други сайтове да четат от нея, затова търсенето

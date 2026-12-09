@@ -52,11 +52,11 @@ const CSP = [
 ].join("; ");
 let html = fs.readFileSync(path.join(EXT, "reader.html"), "utf8");
 const sub = (a, b) => { if (!html.includes(a)) throw new Error("reader.html: не намирам " + a); html = html.replace(a, b); };
-sub("<title>Глас — четец</title>", [
+sub("<title>Тралала — четец</title>", [
   `<meta http-equiv="Content-Security-Policy" content="${CSP}">`,
   `<meta name="referrer" content="no-referrer">`,
   ...(API ? [`<meta name="glas-api" content="${API}">`] : []),
-  `<title>Глас — четец на книги с гласове</title>`,
+  `<title>Тралала — четец на книги с гласове</title>`,
   `<meta name="description" content="Чете книги на български с различни гласове за разказвача и героите. Локално, без облак.">`,
   `<meta name="theme-color" content="#2f6f4f">`,
   `<link rel="manifest" href="manifest.webmanifest">`,
@@ -64,10 +64,10 @@ sub("<title>Глас — четец</title>", [
   `<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">`,
   `<meta name="apple-mobile-web-app-capable" content="yes">`,
   `<meta name="mobile-web-app-capable" content="yes">`,
-  `<meta name="apple-mobile-web-app-title" content="Глас">`,
+  `<meta name="apple-mobile-web-app-title" content="Тралала">`,
 ].join("\n"));
 sub(`src="icons/ext-48.png"`, `src="icons/icon-192.png"`);
-sub(`<h1 id="ttl">Глас</h1>`, `<h1 id="ttl">Глас</h1><button id="install" type="button"><span aria-hidden="true">⬇</span> Инсталирай</button>`);
+sub(`<h1 id="ttl">Тралала</h1>`, `<h1 id="ttl">Тралала</h1><button id="install" type="button"><span aria-hidden="true">⬇</span> Инсталирай</button>`);
 sub(`<div id="sub">зареждане…</div>`, `<div id="sub">зареждане…</div>
   <div id="ios-hint">За да го имаш като приложение: натисни <b>Сподели</b> (квадратчето със стрелка) → <b>„Добави към началния екран“</b>. <button id="ios-hint-x" type="button" aria-label="Затвори"><span aria-hidden="true">✕</span></button></div>`);
 sub(`<script src="reader.js"></script>`, `<script src="reader.js"></script>\n<script src="pwa.js"></script>`);

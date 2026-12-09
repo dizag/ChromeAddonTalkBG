@@ -450,7 +450,7 @@
     if (note) setStat(note);
     remember(meta.ref);
     if ("mediaSession" in navigator) {
-      try { navigator.mediaSession.metadata = new MediaMetadata({ title, artist: "Глас" }); } catch (e) {}
+      try { navigator.mediaSession.metadata = new MediaMetadata({ title, artist: "Тралала" }); } catch (e) {}
     }
     window.scrollTo(0, 0);
     if (hadFocus) btnPlay.focus();
