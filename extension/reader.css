@@ -235,4 +235,4 @@ body.drag { outline: 3px dashed var(--accent); outline-offset: -8px; }
   #b-books .t { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 /* iPhone/iPad увеличават страницата при фокус на поле под 16px */
-@media (pointer: coarse) { #model { font-size: 16px; } }
+@media (pointer: coarse) { #model, #narr { font-size: 16px; } }

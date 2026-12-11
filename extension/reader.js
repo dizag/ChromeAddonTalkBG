@@ -29,14 +29,23 @@
     btnPlay.setAttribute("aria-label", on ? "Пауза" : "Пусни");
   }
 
-  const NARR = "жена2", VP_F = ["жена", "жена3"], VP_M = ["мъж", "мъж2"];
+  // разказвачът се избира в настройките (по подразбиране мъжки); героите получават останалите гласове
+  const ALL_F = ["жена", "жена2", "жена3"], ALL_M = ["мъж", "мъж2"];
+  let NARR, VP_F, VP_M;
+  function setNarrator(v) {
+    NARR = [...ALL_F, ...ALL_M].includes(v) ? v : "мъж";
+    const f = ALL_F.filter(x => x !== NARR), m = ALL_M.filter(x => x !== NARR);
+    VP_F = f; VP_M = m.length ? m : ALL_M;
+  }
+  try { setNarrator(localStorage.getItem("narrator")); } catch (e) { setNarrator(); }
   const BG = window.BGGlas || (typeof require === "function" ? require("./script.js") : null);
   // разширение (chrome-extension://) или уеб приложение (PWA)
   const IS_EXT = typeof chrome !== "undefined" && !!(chrome.runtime && chrome.runtime.id);
 
   let worker = null, ready = false;
   let AC = null, master = null;
-  let play = { audioSec: 0, mode: "idle", gen: 0, queue: [], qi: 0, curId: 0, at: 0, nodes: [], stopped: false };
+  // qi = следващият блок за синтез, pq = блокът, който звучи сега (синтезът върви един блок напред)
+  let play = { audioSec: 0, mode: "idle", gen: 0, queue: [], qi: 0, pq: 0, curId: 0, at: 0, nodes: [], stopped: false, byId: new Map(), inFlight: 0 };
   let doc = null; // {title, source, blocks}
   let scriptData = null;
   let chapterMap = null; // {nextUrl}
@@ -45,20 +54,28 @@
   function newChain() { return { lastKey: null, recent: [], slot: null, map: new Map() }; }
 
   function buildScript(blocks) {
+    // предварително минаване по цялата книга: пол на имената (каза тя, казала, госпожа…) и кой говори
+    const genders = BG.inferGenders ? BG.inferGenders(blocks) : null;
     const c1 = newChain(), speakers = [], seen = new Set();
+    c1.genders = genders;
     for (const b of blocks) {
       for (const p of BG.parseBlock(b, c1)) {
         if (p.voice && !seen.has(p.voice.key)) { seen.add(p.voice.key); speakers.push(p.voice); c1.map.set(p.voice.key, p.voice); }
       }
     }
     const c2 = newChain();
+    c2.genders = genders;
     for (const s of speakers) c2.map.set(s.key, s);
     const voiceMap = { narr: NARR };
     let fi = 0, mi = 0;
+    // анонимните събеседници: двама от един пол да звучат различно
+    const pin = { "#u1": VP_M[0], "#u3": VP_M[1 % VP_M.length], "#u2": VP_F[0], "#u4": VP_F[1 % VP_F.length] };
     for (const s of speakers) {
+      if (s.key === "narr") continue;
+      if (pin[s.key]) { voiceMap[s.key] = pin[s.key]; continue; } // разказвачът е от настройките, не по „пола“ си
       if (s.gender === "f") voiceMap[s.key] = VP_F[fi++ % VP_F.length];
       else if (s.gender === "m") voiceMap[s.key] = VP_M[mi++ % VP_M.length];
-      else voiceMap[s.key] = VP_M[mi++ % 2];
+      else voiceMap[s.key] = VP_M[mi++ % VP_M.length];
     }
     // части с единен глас, после пакети до ~900 знака (работещо с едно synth изречение наведнъж)
     const parts = [], lines = {};
@@ -85,7 +102,7 @@
   function renderDoc(title, blocks) {
     const sc = buildScript(blocks);
     scriptData = sc;
-    play.queue = sc.batches; play.qi = 0;
+    play.queue = sc.batches; play.qi = 0; play.pq = 0;
     hl = null;
     const frag = document.createDocumentFragment();
     for (const b of sc.batches) {
@@ -146,7 +163,7 @@
   // „Чете: Мария“ — кой говори в момента; клик връща към мястото (ако си превъртял другаде)
   const nowBtn = $("now"), nowT = $("now-t");
   function showNow(p) {
-    const pct = play.queue.length ? Math.round(100 * Math.max(0, play.qi - 1) / play.queue.length) : 0;
+    const pct = play.queue.length ? Math.round(100 * play.pq / play.queue.length) : 0;
     nowT.textContent = (p.who === "разказвач" ? "Разказвач" : "Чете: " + p.who) + " · " + pct + "%";
     nowBtn.hidden = false;
   }
@@ -173,36 +190,46 @@
     play.stopped = true;
     for (const n of play.nodes) { try { n.stop(); } catch (e) {} }
     play.nodes = []; play.gen++;
+    if (play.inFlight && worker) worker.postMessage({ type: "cancel", id: play.inFlight });
+    play.inFlight = 0; play.byId.clear();
   }
 
   function startPlay(fromQ) {
-    if (!ready) { play.mode = "pending"; play.qi = fromQ; setStat("Моделите се зареждат — четенето ще тръгне само…"); return; }
+    if (!ready) { play.mode = "pending"; play.qi = play.pq = fromQ; setStat("Моделите се зареждат — четенето ще тръгне само…"); return; }
     resetPlay();
     clearHighlight();
     ensureAC();
     const gen = play.gen;
     play.mode = "play"; play.stopped = false;
-    play.qi = fromQ; play.at = 0; play.curId++;
+    play.qi = play.pq = fromQ; play.at = 0;
     setPlaying(true);
     setStat("Подготвям гласа…");
     sendBatch(gen);
   }
 
+  // следващият блок се синтезира, докато текущият още звучи — без пауза между тях.
+  // Най-много един блок в работа и не повече от AHEAD секунди готов звук напред.
+  const AHEAD = 25;
   function sendBatch(gen) {
-    if (gen !== play.gen || play.stopped) return;
-    if (play.qi >= play.queue.length) { onDocEnd(gen); return; }
-    const b = play.queue[play.qi++];
-    play.curB = b;
-    savePos(play.qi - 1);
-    play.curId++;
-    const id = play.curId;
-    setBusy(true); // синтезът на блока — до първия звук
+    if (gen !== play.gen || play.stopped || play.inFlight) return;
+    if (play.qi >= play.queue.length) { if (!play.nodes.length) onDocEnd(gen); return; }
+    const qi = play.qi++, b = play.queue[qi];
+    const id = ++play.curId;
+    play.byId.set(id, { b, qi });
+    play.inFlight = id;
+    if (!play.nodes.length) setBusy(true); // нищо не звучи — чакаме първия звук
     worker.postMessage({
       type: "synth", id, text: b.text,
       speed: +speedEl.value, useStress: stressEl.checked, noLex: false, voice: NARR,
     });
   }
 
+  function pump(gen) {
+    if (play.mode !== "play" || gen !== play.gen) return;
+    if (play.inFlight) return;
+    if (play.qi < play.queue.length) { if (play.at - AC.currentTime < AHEAD) sendBatch(gen); }
+    else if (!play.nodes.length) onDocEnd(gen);
+  }
   function onDocEnd(gen) {
     // следваща глава от същия източник
     if (!chapterMap || !chapterMap.nextUrl) {
@@ -277,7 +304,7 @@
       if (m.type === "ready") {
         ready = true; setStat("Готово (" + m.secs + " s, " + m.model + ")");
         worker.postMessage({ type: "stress" });
-        if (play.mode === "play" || play.mode === "pending") startPlay(play.qi);
+        if (play.mode === "play" || play.mode === "pending") startPlay(play.pq);
         return;
       }
       if (m.type === "error" && m.id && m.id === hint.id) { stopHint(); return; }
@@ -297,11 +324,12 @@
         src.onended = () => { hint.nodes = hint.nodes.filter(n => n !== src); hintMaybeEnd(); };
         return;
       }
-      if (play.mode !== "play" || m.id !== play.curId) return;
+      const job = play.byId.get(m.id);
+      if (play.mode !== "play" || !job) return;
       if (m.type === "chunk") {
         if (stat.textContent === "Подготвям гласа…") setStat(""); else setBusy(false);
         play.audioSec = (play.audioSec || 0) + m.wav.length / m.sr;
-        const b = play.curB, text = m.text;
+        const b = job.b, text = m.text;
         const buf = AC.createBuffer(1, m.wav.length, m.sr);
         buf.copyToChannel(m.wav, 0);
         const src = AC.createBufferSource();
@@ -309,18 +337,22 @@
         play.at = Math.max(play.at, AC.currentTime + 0.05);
         src.start(play.at);
         // осветяваме изречението, когато наистина започне да звучи
-        setTimeout(() => { if (gen === play.gen) highlight(b, text); }, Math.max(0, (play.at - AC.currentTime) * 1000));
+        setTimeout(() => {
+          if (gen !== play.gen) return;
+          if (play.pq !== job.qi) { play.pq = job.qi; savePos(job.qi); }
+          highlight(b, text);
+        }, Math.max(0, (play.at - AC.currentTime) * 1000));
         play.at += (m.wav.length + 4320) / m.sr; // +180 ms междупунктуационна пауза
         play.nodes.push(src);
         src.onended = () => {
           play.nodes = play.nodes.filter(n => n !== src);
-          if (play.nodes.length === 0 && play.mode === "play") {
-            play.at = Math.max(play.at, AC.currentTime + 0.2);
-            if (play.qi < play.queue.length) sendBatch(gen); else onDocEnd(gen);
-          }
+          if (play.nodes.length === 0 && play.mode === "play") play.at = Math.max(play.at, AC.currentTime + 0.2);
+          pump(gen);
         };
       } else if (m.type === "done") {
-        if (play.nodes.length === 0) sendBatch(gen); // празен блок
+        play.byId.delete(m.id);
+        if (play.inFlight === m.id) play.inFlight = 0;
+        pump(gen); // следващият блок — веднага, докато този още звучи
       }
     };
     worker.onerror = e => { setStat("Worker: " + (e.message || "грешка")); };
@@ -350,18 +382,32 @@
     if (!ready || !worker) return;
     hint.id = "hint" + Date.now(); hint.on = true; hint.synthDone = false;
     setPlaying(true);
-    worker.postMessage({ type: "synth", id: hint.id, text: HINT, speed: Math.max(HINT_SPEED, +speedEl.value), useStress: stressEl.checked, noLex: false, voice: VP_M[0], params: HINT_PARAMS });
+    worker.postMessage({ type: "synth", id: hint.id, text: HINT, speed: Math.max(HINT_SPEED, +speedEl.value), useStress: stressEl.checked, noLex: false, voice: NARR, params: HINT_PARAMS });
   }
   btnPlay.onclick = () => {
     if (!doc) { ensureAC(); if (hint.on) stopHint(); else sayHint(); return; }
     ensureAC(); // в рамките на жеста (iOS/Android иначе не пускат звук)
-    if (play.mode === "play") { resetPlay(); play.mode = "pause"; setPlaying(false); setBusy(false); savePos(Math.max(0, play.qi - 1)); setStat("Пауза — ▶ продължава оттам"); return; }
-    startPlay(play.mode === "pause" ? Math.max(0, play.qi - 1) : 0);
+    if (play.mode === "play") { resetPlay(); play.mode = "pause"; setPlaying(false); setBusy(false); savePos(play.pq); setStat("Пауза — ▶ продължава оттам"); return; }
+    startPlay(play.mode === "pause" ? play.pq : 0);
   };
   btnStop.onclick = () => { stopHint(); resetPlay(); play.mode = "idle"; setPlaying(false); clearHighlight(); setStat(ready ? "" : stat.textContent); };
-  btnPrev.onclick = () => { if (play.mode !== "idle") startPlay(Math.max(0, play.qi - 2)); };
-  btnNext.onclick = () => { if (play.mode !== "idle") startPlay(Math.min(play.queue.length - 1, play.qi)); };
+  btnPrev.onclick = () => { if (play.mode !== "idle") startPlay(Math.max(0, play.pq - 1)); };
+  btnNext.onclick = () => { if (play.mode !== "idle") startPlay(Math.min(play.queue.length - 1, play.pq + 1)); };
   volEl.oninput = () => { if (master) master.gain.value = +volEl.value; };
+  const narrEl = $("narr");
+  narrEl.value = NARR;
+  narrEl.onchange = () => {
+    setNarrator(narrEl.value);
+    try { localStorage.setItem("narrator", NARR); } catch (e) {}
+    if (!doc) return;
+    // гласовете се разпределят наново; четенето продължава от същия блок
+    const was = play.mode, at = play.pq;
+    resetPlay(); clearHighlight();
+    renderDoc(doc.title, doc.blocks);
+    play.qi = play.pq = Math.min(at, play.queue.length - 1);
+    if (was === "play" || was === "pending") startPlay(play.pq);
+    else { play.mode = was === "pause" ? "pause" : "idle"; setPlaying(false); }
+  };
   modelEl.onchange = () => { if (worker) { ready = false; setStat("Сменям модела…"); worker.postMessage({ type: "model", tts: modelEl.value }); } };
   speedEl.oninput = () => { $("sv").textContent = (+speedEl.value).toFixed(2).replace(".", ","); };
   document.addEventListener("keydown", e => {
@@ -404,7 +450,7 @@
     rec = { id, title: d.title, source: d.source, total: play.queue.length, pos: 0, at: Date.now() };
     if (old && old.pos > 0 && old.pos < play.queue.length && play.mode === "idle") {
       rec.pos = old.pos;
-      play.mode = "pause"; play.qi = old.pos + 1;
+      play.mode = "pause"; play.qi = old.pos + 1; play.pq = old.pos;
       const b = play.queue[old.pos];
       b.div.classList.add("reading");
       hl = { b, i: 0 };
