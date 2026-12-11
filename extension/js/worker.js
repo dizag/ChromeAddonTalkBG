@@ -49,7 +49,14 @@ let P = structuredClone(DEFAULTS);
 const params = o => { const p = structuredClone(DEFAULTS); for (const [k, v] of Object.entries(o || {})) if (k in p) p[k] = v; return p; };
 
 let VOICES = ["woman"], HASV = false, cancelled = -1;
-const VTAG = /\[\s*(мъж\s?2|жена\s?[23]|man2|woman[23]|мъжки|мъж|man|женски|жена|woman)\s*\]/gi;
+const VTAG = /\[\s*(мъж\s?2|жена\s?[23]|man2|woman[23]|мъжки|мъж|man|женски|жена|woman)\s*(?::\s*(\d))?\s*\]/gi;
+// вариант на гласа ([мъж:2]): pitch чрез пресемплиране (синтезът е с компенсирана скорост, темпото остава), speed — множител
+function resample(w, r) {
+  if (!r || Math.abs(r - 1) < 1e-3) return w;
+  const n = Math.floor(w.length / r), out = new Float32Array(n);
+  for (let i = 0; i < n; i++) { const x = i * r, j = x | 0, f = x - j; out[i] = w[j] * (1 - f) + (w[j + 1] ?? w[j]) * f; }
+  return out;
+}
 const tagVoice = t => (t = t.toLowerCase().replace(/\s/g, ""), /^(мъж2|man2)$/.test(t) ? "man2" : /^(жена2|woman2)$/.test(t) ? "woman2" : /^(жена3|woman3)$/.test(t) ? "woman3" : /^(мъжки|мъж|man)$/.test(t) ? "man" : "woman");
 const post = (m, tr) => self.postMessage(m, tr || []);
 const status = (text, frac) => post({type: "status", text, frac});
@@ -309,28 +316,31 @@ function pieces(text, p) {  // cut after splitMarks, join until joinMin characte
   return out;
 }
 
-async function synth({id, text, speed, useStress, noLex, voice, params: over, info: wantInfo}) {
+async function synth({id, text, speed, useStress, noLex, voice, params: over, info: wantInfo, variants}) {
   const p = over ? params(over) : P;
   const stopped = () => cancelled === id;
-  const segs = [], push = (v, s) => { if (s.trim()) segs.push({v, s: s.trim()}); };
-  let v = voice, last = 0;
-  for (const m of text.matchAll(VTAG)) { push(v, text.slice(last, m.index)); v = tagVoice(m[1]); last = m.index + m[0].length; }
-  push(v, text.slice(last));
+  const segs = [], push = (v, k, s) => { if (s.trim()) segs.push({v, k, s: s.trim()}); };
+  let v = voice, k = 0, last = 0;
+  for (const m of text.matchAll(VTAG)) { push(v, k, text.slice(last, m.index)); v = tagVoice(m[1]); k = +(m[2] || 0); last = m.index + m[0].length; }
+  push(v, k, text.slice(last));
   for (const g of segs) g.s = aloneText(g.s) ?? g.s;
   if (useStress) {
     const sts = [];
-    for (const g of segs) { if (stopped()) return post({type: "done", id, stopped: true}); const st = await stressText(g.s, !!noLex); g.s = st.text; sts.push({v: g.v, st}); }
+    for (const g of segs) { if (stopped()) return post({type: "done", id, stopped: true}); const st = await stressText(g.s, !!noLex); g.s = st.text; sts.push({v: g.v, k: g.k, st}); }
     post({type: "stress", id, st: sts});
   }
-  const ss = segs.flatMap(g => pieces(g.s, p).map(s => ({s, vi: Math.max(0, VOICES.indexOf(g.v)), v: g.v})));
+  const ss = segs.flatMap(g => pieces(g.s, p).map(s => ({s, vi: Math.max(0, VOICES.indexOf(g.v)), v: g.v, k: g.k})));
   for (let i = 0; i < ss.length; i++) {
     if (stopped()) return post({type: "done", id, stopped: true});
     post({type: "progress", id, i, n: ss.length});
     speed = Number.isFinite(speed) && speed > 0 ? speed : 1;
-    const stretch = p.stretchAbove != null && speed > p.stretchAbove;
-    let {wav, ipa, info} = await synthSentence(ss[i].s, stretch ? 1 : speed, ss[i].vi, p, wantInfo);
-    if (stretch) wav = wsola(wav, speed).slice();
-    post({type: "chunk", id, i, n: ss.length, wav, ipa, v: HASV ? ss[i].v : "woman", sr: SR, text: ss[i].s, info: info && {...info, stretch: stretch ? speed : 0}}, [wav.buffer]);
+    const vr = (variants && variants[ss[i].k]) || {}, pitch = vr.pitch || 1;
+    const sp = speed * (vr.speed || 1) / pitch;  // след пресемплирането темпото става speed·vr.speed
+    const stretch = p.stretchAbove != null && sp > p.stretchAbove;
+    let {wav, ipa, info} = await synthSentence(ss[i].s, stretch ? 1 : sp, ss[i].vi, p, wantInfo);
+    if (stretch) wav = wsola(wav, sp).slice();
+    if (pitch !== 1) wav = resample(wav, pitch);
+    post({type: "chunk", id, i, n: ss.length, wav, ipa, v: HASV ? ss[i].v : "woman", k: ss[i].k, sr: SR, text: ss[i].s, info: info && {...info, stretch: stretch ? speed : 0}}, [wav.buffer]);
   }
   post({type: "done", id});
 }

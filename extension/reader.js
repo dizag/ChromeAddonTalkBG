@@ -29,21 +29,44 @@
     btnPlay.setAttribute("aria-label", on ? "Пауза" : "Пусни");
   }
 
-  // разказвачът се избира в настройките (по подразбиране мъжки); героите получават останалите гласове
+  // гласове = модел + вариант. Вариантите са „виртуални“ гласове: малко по-нисък/висок тон (пресемплиране
+  // в worker-а, темпото се пази) и лек еквалайзер тук. 1 = разказвачът: същият глас, 15% по-бързо.
+  const VARIANTS = [
+    {},
+    { speed: 1.15 },
+    { pitch: 0.94, eq: "warm" },
+    { pitch: 1.05, eq: "bright" },
+  ];
   const ALL_F = ["жена", "жена2", "жена3"], ALL_M = ["мъж", "мъж2"];
+  // ред на смяна за героите: първо чистите гласове, после вариантите им
+  const POOL = {
+    m: ["мъж2", "мъж", "мъж2:2", "мъж:3", "мъж:2", "мъж2:3"],
+    f: ["жена", "жена3", "жена2", "жена:3", "жена3:2", "жена2:3", "жена:2", "жена3:3", "жена2:2"],
+  };
   let NARR, VP_F, VP_M;
   function setNarrator(v) {
     NARR = [...ALL_F, ...ALL_M].includes(v) ? v : "мъж";
-    const f = ALL_F.filter(x => x !== NARR), m = ALL_M.filter(x => x !== NARR);
-    VP_F = f; VP_M = m.length ? m : ALL_M;
+    VP_M = POOL.m; VP_F = POOL.f;
   }
+  const NARR_V = () => NARR + ":1";
+  const vlabel = v => { const [b, k] = v.split(":"); return b + ({ 1: " (разказвач)", 2: " нисък", 3: " висок" }[k] || ""); };
   try { setNarrator(localStorage.getItem("narrator")); } catch (e) { setNarrator(); }
   const BG = window.BGGlas || (typeof require === "function" ? require("./script.js") : null);
   // разширение (chrome-extension://) или уеб приложение (PWA)
   const IS_EXT = typeof chrome !== "undefined" && !!(chrome.runtime && chrome.runtime.id);
 
   let worker = null, ready = false;
-  let AC = null, master = null;
+  let AC = null, master = null, eqOut = {};
+  // по един еквалайзер на вариант (споделен от всички парчета): по-топъл/по-светъл тембър
+  function voiceOut(k) {
+    const eq = (VARIANTS[k] || {}).eq;
+    if (!eq) return master;
+    if (eqOut[eq]) return eqOut[eq];
+    const sh = (type, f, g) => { const n = AC.createBiquadFilter(); n.type = type; n.frequency.value = f; n.gain.value = g; return n; };
+    const chain = eq === "warm" ? [sh("lowshelf", 220, 3), sh("highshelf", 4000, -3)] : [sh("lowshelf", 180, -3), sh("peaking", 2800, 2.5), sh("highshelf", 6000, 1.5)];
+    chain.reduce((a, b) => (a.connect(b), b)).connect(master);
+    return (eqOut[eq] = chain[0]);
+  }
   // qi = следващият блок за синтез, pq = блокът, който звучи сега (синтезът върви един блок напред)
   let play = { audioSec: 0, mode: "idle", gen: 0, queue: [], qi: 0, pq: 0, curId: 0, at: 0, nodes: [], stopped: false, byId: new Map(), inFlight: 0 };
   let doc = null; // {title, source, blocks}
@@ -66,7 +89,7 @@
     const c2 = newChain();
     c2.genders = genders;
     for (const s of speakers) c2.map.set(s.key, s);
-    const voiceMap = { narr: NARR };
+    const voiceMap = { narr: NARR_V() };
     let fi = 0, mi = 0;
     // анонимните събеседници: двама от един пол да звучат различно
     const pin = { "#u1": VP_M[0], "#u3": VP_M[1 % VP_M.length], "#u2": VP_F[0], "#u4": VP_F[1 % VP_F.length] };
@@ -82,7 +105,7 @@
     blocks.forEach((b, bi) => {
       for (const p of BG.parseBlock(b, c2)) {
         lines[p.voiceKey || "narr"] = (lines[p.voiceKey || "narr"] || 0) + 1;
-        const v = voiceMap[p.voiceKey] || NARR;
+        const v = voiceMap[p.voiceKey] || NARR_V();
         const last = parts[parts.length - 1];
         if (last && last.v === v && last.bi === bi) { last.text += " " + p.text; last.parts.push(p); }
         else parts.push({ v, text: p.text, bi, parts: [p], who: (p.voice && p.voice.name) || "разказвач" });
@@ -112,9 +135,9 @@
       b.els = []; b.keys = [];
       for (const p of b.parts) {
         const sp = document.createElement("span");
-        sp.className = "vt vt-" + p.v;
+        sp.className = "vt";
         sp.textContent = p.text + " ";
-        sp.title = p.who + " · " + p.v;
+        sp.title = p.who + " · " + vlabel(p.v);
         div.appendChild(sp);
         b.els.push(sp); b.keys.push(norm(p.text));
       }
@@ -123,8 +146,8 @@
     list.replaceChildren(frag);
     // само кратка статистика: колко героя (мъже/жени) и колко различни гласа ги четат
     const heroes = sc.speakers.filter(sp => sp.key !== "narr" && !sp.key.startsWith("@") && !sp.key.startsWith("#") && sc.lines[sp.key]);
-    const used = new Set([NARR]);
-    for (const k in sc.lines) used.add(sc.voiceMap[k] || NARR);
+    const used = new Set([NARR_V()]);
+    for (const k in sc.lines) used.add(sc.voiceMap[k] || NARR_V());
     const m = heroes.filter(h => h.gender === "m").length, f = heroes.filter(h => h.gender === "f").length;
     const plural = (n, one, many) => n + " " + (n === 1 ? one : many);
     charsEl.textContent = [
@@ -182,6 +205,7 @@
       master = AC.createGain();
       master.gain.value = +volEl.value;
       master.connect(AC.destination);
+      eqOut = {};
     }
     if (AC.state === "suspended") AC.resume();
   }
@@ -220,7 +244,7 @@
     if (!play.nodes.length) setBusy(true); // нищо не звучи — чакаме първия звук
     worker.postMessage({
       type: "synth", id, text: b.text,
-      speed: +speedEl.value, useStress: stressEl.checked, noLex: false, voice: NARR,
+      speed: +speedEl.value, useStress: stressEl.checked, noLex: false, voice: NARR, variants: VARIANTS,
     });
   }
 
@@ -333,7 +357,7 @@
         const buf = AC.createBuffer(1, m.wav.length, m.sr);
         buf.copyToChannel(m.wav, 0);
         const src = AC.createBufferSource();
-        src.buffer = buf; src.connect(master);
+        src.buffer = buf; src.connect(voiceOut(m.k));
         play.at = Math.max(play.at, AC.currentTime + 0.05);
         src.start(play.at);
         // осветяваме изречението, когато наистина започне да звучи
@@ -382,7 +406,7 @@
     if (!ready || !worker) return;
     hint.id = "hint" + Date.now(); hint.on = true; hint.synthDone = false;
     setPlaying(true);
-    worker.postMessage({ type: "synth", id: hint.id, text: HINT, speed: Math.max(HINT_SPEED, +speedEl.value), useStress: stressEl.checked, noLex: false, voice: NARR, params: HINT_PARAMS });
+    worker.postMessage({ type: "synth", id: hint.id, text: "[" + NARR + "] " + HINT, speed: Math.max(HINT_SPEED, +speedEl.value), useStress: stressEl.checked, noLex: false, voice: NARR, params: HINT_PARAMS });
   }
   btnPlay.onclick = () => {
     if (!doc) { ensureAC(); if (hint.on) stopHint(); else sayHint(); return; }
