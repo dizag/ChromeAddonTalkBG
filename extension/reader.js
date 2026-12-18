@@ -529,7 +529,7 @@
     ul.replaceChildren(...items);
     $("recent-card").hidden = !items.length;
     // примерните книги са за първия път — щом има какво да продължиш, не пречат
-    $("samples-card").hidden = !(API && !IS_EXT) || items.length > 0;
+    $("samples-card").hidden = !CB || items.length > 0;
   }
   // „Книги“ върху отворена книга: текстът се скрива (иначе библиотеката е под хиляди абзаци),
   // а „Обратно“ / второ „Книги“ връща на същото място. Четенето продължава и докато е скрит.
@@ -670,16 +670,13 @@
     } catch (e) {}
   }
 
-  // ---------- търсене и четене от chitanka (уеб приложението, през посредника) ----------
+  // ---------- търсене и четене от chitanka ----------
+  // добавката чете chitanka.info сама; уеб приложението — през посредника (ако е настроен)
   const API = ((document.querySelector('meta[name="glas-api"]') || {}).content || "").replace(/\/+$/, "");
+  const CB = IS_EXT ? window.BGChitanka.direct() : API ? window.BGChitanka.proxy(API) : null;
   const cbForm = $("cb"), cbQ = $("cb-q"), cbRes = $("cb-res"), cbSt = $("cb-st");
   let cbSeq = 0; // по-стар отговор, дошъл след по-нов, се изхвърля
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
-  async function api(path) {
-    const r = await fetch(API + path, { credentials: "omit", referrerPolicy: "no-referrer" });
-    if (!r.ok) { let m = ""; try { m = (await r.json()).error; } catch (e) {} throw new Error(m || "chitanka не отговаря (" + r.status + ")"); }
-    return r;
-  }
   function cbMsg(t, clear = true) { cbSt.textContent = t; cbSt.classList.toggle("busy", t.endsWith("…")); if (clear) cbRes.replaceChildren(); }
   function cbItem(title, meta, onclick) {
     const b = el("button", "it"); b.type = "button";
@@ -711,7 +708,7 @@
     const seq = ++cbSeq;
     cbMsg("Търся…");
     try {
-      const d = await (await api("/search?q=" + encodeURIComponent(q))).json();
+      const d = await CB.search(q);
       if (seq === cbSeq) cbList(d, true);
     } catch (e) { if (seq === cbSeq) cbMsg("Грешка: " + (e.message || e)); }
   }
@@ -719,7 +716,7 @@
     const seq = ++cbSeq;
     cbMsg("Зареждам автора…");
     try {
-      const d = await (await api("/person/" + encodeURIComponent(slug))).json();
+      const d = await CB.person(slug);
       if (seq !== cbSeq) return;
       cbList(d, false);
       const h = el("h3", "person", d.name); h.tabIndex = -1;
@@ -731,7 +728,7 @@
   async function openChitanka(kind, id) {
     setStat("Тегля от chitanka…");
     try {
-      const bytes = new Uint8Array(await (await api(`/${kind}/${id}.fb2`)).arrayBuffer());
+      const bytes = await CB.fb2(kind, id);
       const r = await window.BGImport.importBytes(bytes, `${kind}-${id}.fb2`);
       loadDoc(r.title, r.blocks, r.truncated ? "Книгата е много дълга — заредена е само първата част." : (ready ? "Готово" : stat.textContent), { ref: kind + "/" + id, source: `https://chitanka.info/${kind}/${id}` });
       const a = el("a", null, "chitanka.info"); a.href = `https://chitanka.info/${kind}/${id}`; a.target = "_blank"; a.rel = "noopener noreferrer";
@@ -746,7 +743,7 @@
       return m ? { kind: m[1], id: m[2] } : null;
     } catch (e) { return null; }
   }
-  if (API && !IS_EXT) {
+  if (CB) {
     cbForm.hidden = false;
     for (const t of $("samples").querySelectorAll(".tile")) t.onclick = () => openChitanka(t.dataset.kind, t.dataset.id);
     for (const c of cbForm.querySelectorAll(".chip")) c.onclick = () => { cbQ.value = c.textContent; cbSearch(c.textContent); };
@@ -770,7 +767,7 @@
           if (p.source) detectNext(p.source).then(u => { if (!chapterMap.nextUrl && doc === d) chapterMap.nextUrl = u; });
         } else { showLibrary(); sub.textContent = "Постави текст отдолу."; }
       });
-    } else if (shared && API && chitankaRef((shared.match(/https?:\/\/\S+/) || [])[0])) {
+    } else if (shared && CB && chitankaRef((shared.match(/https?:\/\/\S+/) || [])[0])) {
       const ref = chitankaRef(shared.match(/https?:\/\/\S+/)[0]);
       openChitanka(ref.kind, ref.id);
     } else if (shared && /^https?:\/\/\S+$/.test(shared)) {
@@ -782,8 +779,8 @@
     } else {
       showLibrary();
       sub.textContent = IS_EXT
-        ? "Няма изпратен текст — отвори глава от chitanka с бутона „Чети с гласове“, отвори файл или постави текст."
-        : API ? "Търси книга в chitanka, отвори файл (.epub, .fb2, .txt) или постави текст."
+        ? "Търси книга в chitanka, отвори файл (.epub, .fb2, .txt) или постави текст. В chitanka.info има и бутон „Чети с гласове“."
+        : CB ? "Търси книга в chitanka, отвори файл (.epub, .fb2, .txt) или постави текст."
         : "Отвори книга (.epub, .fb2, .txt) или постави текст.";
     }
     $("paste-go").onclick = () => {
