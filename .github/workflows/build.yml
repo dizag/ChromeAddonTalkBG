@@ -1,5 +1,5 @@
 # Сглобява уеб приложението (GitHub Pages) и пакета на разширението.
-# Моделите се теглят от първоизточниците с проверка на SHA-256 (scripts/prepare-assets.sh),
+# Моделите се теглят от GitHub Release assets-v1 (резервно: първоизточниците) с проверка на SHA-256 (scripts/prepare-assets.sh),
 # без Git LFS — не харчим LFS трафика на repo-то.
 name: build
 

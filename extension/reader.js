@@ -411,7 +411,7 @@
   btnPlay.onclick = () => {
     if (!doc) { ensureAC(); if (hint.on) stopHint(); else sayHint(); return; }
     ensureAC(); // в рамките на жеста (iOS/Android иначе не пускат звук)
-    if (play.mode === "play") { resetPlay(); play.mode = "pause"; setPlaying(false); setBusy(false); savePos(play.pq); setStat("Пауза — ▶ продължава оттам"); return; }
+    if (play.mode === "play" || play.mode === "pending") { resetPlay(); play.mode = "pause"; setPlaying(false); setBusy(false); savePos(play.pq); setStat("Пауза — ▶ продължава оттам"); return; }
     startPlay(play.mode === "pause" ? play.pq : 0);
   };
   btnStop.onclick = () => { stopHint(); resetPlay(); play.mode = "idle"; setPlaying(false); clearHighlight(); setStat(ready ? "" : stat.textContent); };
@@ -432,7 +432,14 @@
     if (was === "play" || was === "pending") startPlay(play.pq);
     else { play.mode = was === "pause" ? "pause" : "idle"; setPlaying(false); }
   };
-  modelEl.onchange = () => { if (worker) { ready = false; setStat("Сменям модела…"); worker.postMessage({ type: "model", tts: modelEl.value }); } };
+  // смяна на модела по време на четене: спираме чисто и продължаваме от същия блок, щом новият е готов
+  // (иначе старият звук и новият се застъпват, а четенето скача назад)
+  modelEl.onchange = () => {
+    if (!worker) return;
+    if (play.mode === "play") { const at = play.pq; resetPlay(); clearHighlight(); play.mode = "pending"; play.qi = play.pq = at; }
+    ready = false; setStat("Сменям модела…");
+    worker.postMessage({ type: "model", tts: modelEl.value });
+  };
   speedEl.oninput = () => { $("sv").textContent = (+speedEl.value).toFixed(2).replace(".", ","); };
   document.addEventListener("keydown", e => {
     // Space = пусни/пауза, но не върху бутони, полета и плъзгачи (там Space има собствено действие)

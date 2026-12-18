@@ -360,13 +360,21 @@ async function init({threads, model, tts}) {
   await loadTTS(tts, t0);
 }
 
-self.onmessage = async ({data: m}) => {
+// заявките се изпълняват една по една: смяна на модела не бива да освобождава сесиите
+// по средата на синтез (на телефон тегленето на 37 MB трае и синтезът върви междувременно).
+// cancel е веднага — синтезът го проверява между изреченията.
+let queue = Promise.resolve();
+self.onmessage = ({data: m}) => {
+  if (m.type === "cancel") { cancelled = m.id; return; }
+  // моделът за ударения се тегли отстрани (не пипа TTS сесиите) — синтезът не го чака без нужда
+  if (m.type === "stress") { ensureStress().catch(e => post({type: "error", where: "stress", msg: e.message || String(e)})); return; }
+  queue = queue.then(() => handle(m));
+};
+async function handle(m) {
   try {
     if (m.type === "init") await init(m);
-    else if (m.type === "stress") await ensureStress();
     else if (m.type === "synth") await synth(m);
-    else if (m.type === "cancel") cancelled = m.id;
     else if (m.type === "model") await loadTTS(m.tts);
     else if (m.type === "params") { P = params(m.params); post({type: "params", params: P}); }  // defaults for later calls
   } catch (e) { post({type: "error", id: m.id, where: m.type, msg: e.message || String(e)}); }
-};
+}

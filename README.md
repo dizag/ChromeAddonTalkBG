@@ -46,7 +46,8 @@ machine. Status: working prototype, tested on macOS + Chrome 120+.
 
 1. `git clone` (моделите ~86 MB са в Git LFS; без LFS — стъпка 2).
 2. `scripts/prepare-assets.sh` — проверява SHA-256 на всеки модел и тегли
-   липсващите/грешните от Hugging Face/unpkg (изисква `curl`, `unzip`).
+   липсващите/грешните от GitHub Release `assets-v1` на проекта, а при неуспех
+   от Hugging Face/unpkg (изисква `curl`, `unzip`).
 3. Разширение: `chrome://extensions` → Developer mode → Load unpacked → `extension/`.
 4. Уеб приложение: `node scripts/build-web.js` → `dist/web/`
    (локално: `python3 -m http.server 8765 -d dist/web`).

@@ -14,7 +14,8 @@ chitanka.info/text/NNNN
 
 Българският текст не напуска машината: няма изпращане на текст към мрежата.
 Моделите или са в snapshot-а (Git LFS), или се теглят еднократно преди
-пълтане чрез `scripts/prepare-assets.sh` (Hugging Face/unpkg, HTTPS). След
+пълтане чрез `scripts/prepare-assets.sh` (GitHub Release `assets-v1`, резервно
+Hugging Face/unpkg; HTTPS и SHA-256). След
 като веднъж са в Cache Storage, разширението работи без мрежа.
 
 ## Модули
