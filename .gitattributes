@@ -1,5 +1,7 @@
 *.wasm filter=lfs diff=lfs merge=lfs -text
 *.mjs filter=lfs diff=lfs merge=lfs -text
+# тестовете са обикновен код: GitHub Actions сглобява без LFS
+test_*.mjs !filter !diff !merge text
 *.tsv.gz filter=lfs diff=lfs merge=lfs -text
 *.whl filter=lfs diff=lfs merge=lfs -text
 *.onnx filter=lfs diff=lfs merge=lfs -text
