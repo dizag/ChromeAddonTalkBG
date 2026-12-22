@@ -44,14 +44,21 @@
     m: ["мъж2", "мъж", "мъж2:2", "мъж:3", "мъж:2", "мъж2:3"],
     f: ["жена3", "жена2", "жена", "жена3:2", "жена2:3", "жена:3", "жена3:3", "жена2:2", "жена:2"],
   };
-  let NARR, VP_F, VP_M;
-  function setNarrator(v) {
-    NARR = [...ALL_F, ...ALL_M].includes(v) ? v : "мъж";
-    VP_M = POOL.m; VP_F = POOL.f;
-  }
+  // разказвачът: „според книгата“ (жена, ако разказва героиня; мъж, ако не е уточнено) или изрично избран глас
+  const AUTO = "auto", NARR_BY_GENDER = { m: "мъж", f: "жена3" };
+  const genderOf = v => ALL_F.includes(v) ? "f" : "m";
+  let narrChoice = AUTO, NARR = NARR_BY_GENDER.m;
+  function setNarrator(v) { narrChoice = [...ALL_F, ...ALL_M].includes(v) ? v : AUTO; NARR = narratorFor(null); }
+  function narratorFor(gender) { return narrChoice === AUTO ? NARR_BY_GENDER[gender || "m"] : narrChoice; }
   const NARR_V = () => NARR + ":1";
   const vlabel = v => { const [b, k] = v.split(":"); return b + ({ 1: " (разказвач)", 2: " нисък", 3: " висок" }[k] || ""); };
-  try { setNarrator(localStorage.getItem("narrator")); } catch (e) { setNarrator(); }
+  // "мъж" в стария ключ беше и стойността по подразбиране, затова не се брои за изричен избор
+  const NARR_KEY = "narrator2";
+  function savedNarrator() {
+    const old = localStorage.getItem("narrator");
+    return localStorage.getItem(NARR_KEY) || (old === "мъж" ? AUTO : old);
+  }
+  try { setNarrator(savedNarrator()); } catch (e) { setNarrator(AUTO); }
   const BG = window.BGGlas || (typeof require === "function" ? require("./script.js") : null);
   // разширение (chrome-extension://) или уеб приложение (PWA)
   const IS_EXT = typeof chrome !== "undefined" && !!(chrome.runtime && chrome.runtime.id);
@@ -77,7 +84,8 @@
   // ---------- скрипт от блокове ----------
   function newChain() { return { lastKey: null, recent: [], slot: null, map: new Map() }; }
 
-  function buildScript(blocks) {
+  // knownNarrator: полът от предишната глава, ако тази сама не го издава
+  function buildScript(blocks, knownNarrator) {
     // предварително минаване по цялата книга: пол на имената (каза тя, казала, госпожа…) и кой говори
     const genders = BG.inferGenders ? BG.inferGenders(blocks) : null;
     const c1 = newChain(), speakers = [], seen = new Set();
@@ -90,12 +98,19 @@
     const c2 = newChain();
     c2.genders = genders;
     for (const s of speakers) c2.map.set(s.key, s);
+    const self = (genders && genders.narrator) || knownNarrator || null;
+    NARR = narratorFor(self);
     const voiceMap = { narr: NARR_V() };
+    // героят, който разказва, говори със своя глас и в репликите; никой друг не го получава
+    const sameVoice = !!self && self === genderOf(NARR);
+    if (sameVoice) voiceMap[BG.SELF_KEY] = NARR;
+    const pool = g => sameVoice ? POOL[g].filter(v => v !== NARR) : POOL[g];
+    const VP_M = pool("m"), VP_F = pool("f");
     let fi = 0, mi = 0;
     // анонимните събеседници: двама от един пол да звучат различно
     const pin = { "#u1": VP_M[0], "#u3": VP_M[1 % VP_M.length], "#u2": VP_F[0], "#u4": VP_F[1 % VP_F.length] };
     for (const s of speakers) {
-      if (s.key === "narr") continue;
+      if (s.key === "narr" || voiceMap[s.key]) continue;
       if (pin[s.key]) { voiceMap[s.key] = pin[s.key]; continue; } // разказвачът е от настройките, не по „пола“ си
       if (s.gender === "f") voiceMap[s.key] = VP_F[fi++ % VP_F.length];
       else if (s.gender === "m") voiceMap[s.key] = VP_M[mi++ % VP_M.length];
@@ -119,12 +134,13 @@
       if (last && last.text.length + chunk.length <= 900) { last.text += " " + chunk; last.parts.push(p); }
       else batches.push({ text: chunk, bi: p.bi, parts: [p] });
     }
-    return { batches, speakers, voiceMap, lines };
+    return { batches, speakers, voiceMap, lines, narrator: self };
   }
 
   // ---------- UI ----------
   function renderDoc(title, blocks) {
-    const sc = buildScript(blocks);
+    const sc = buildScript(blocks, doc.narrator);
+    doc.narrator = sc.narrator;
     scriptData = sc;
     play.queue = sc.batches; play.qi = 0; play.pq = 0;
     hl = null;
@@ -308,7 +324,7 @@
       if (!blocks.length) return false;
       chapterMap = { nextUrl: findNext(url, d) };
       const title = (d.querySelector("title") || {}).textContent || url;
-      doc = { title: title.slice(0, 80), blocks, source: url };
+      doc = { title: title.slice(0, 80), blocks, source: url, narrator: doc && doc.narrator };
       renderDoc(doc.title, blocks);
       remember(null);
       sendBatch(gen);
@@ -420,10 +436,10 @@
   btnNext.onclick = () => { if (play.mode !== "idle") startPlay(Math.min(play.queue.length - 1, play.pq + 1)); };
   volEl.oninput = () => { if (master) master.gain.value = +volEl.value; };
   const narrEl = $("narr");
-  narrEl.value = NARR;
+  narrEl.value = narrChoice;
   narrEl.onchange = () => {
     setNarrator(narrEl.value);
-    try { localStorage.setItem("narrator", NARR); } catch (e) {}
+    try { localStorage.setItem(NARR_KEY, narrChoice); } catch (e) {}
     if (!doc) return;
     // гласовете се разпределят наново; четенето продължава от същия блок
     const was = play.mode, at = play.pq;

@@ -407,6 +407,24 @@ function narratorCues(blocks) {
   return out;
 }
 
+// Дял на абзаците от разказа с „аз/съм/ме/моя…“: измерено 64% в роман в първо лице, до 5% в трето
+const FIRST_PERSON_SHARE = 0.25;
+const FIRST_PERSON = /(?:^|[^а-яѝ])(?:аз|съм|бях|ме|ми|мен|мене|моя|моят|моята|моето|моите)(?![а-яѝ])/i;
+function toldInFirstPerson(blocks) {
+  let all = 0, own = 0;
+  for (const b of blocks) {
+    if (draftBlock(b)) continue;                                  // диалог
+    all++;
+    if (FIRST_PERSON.test(b.replace(/„[^“]*“/g, ""))) own++;      // без цитати и мисли
+  }
+  return all > 0 && own >= FIRST_PERSON_SHARE * all;
+}
+
+// Пол на разказвача: "f"/"m", ако разказва герой и текстът го издава; иначе null
+function narratorGender(blocks, cues) {
+  return toldInFirstPerson(blocks) ? decide(cues.m, cues.f, null) : null;
+}
+
 // „Марго“ → „лейди Марго“, ако само един говорител с титла носи това име
 function titledSpeaker(name, speakers) {
   const ks = new Set();
@@ -417,6 +435,7 @@ function titledSpeaker(name, speakers) {
 /* Минава цялата книга веднъж и връща данни за пола:
      names    Map(ключ → {gender, m, f, why})   — претеглени улики за всеки именуван говорител
      speakers Map(ключ → {name, key, gender})   — говорителите с окончателния им пол
+     narrator пол на разказващия герой ("f"/"m") или null, ако книгата не го уточнява
      hints[i] говорител за репликата без ремарка в блок i (редуване в диалога + улики в самите реплики)
    Подава се като chain.genders на parseBlock. */
 function inferGenders(blocks) {
@@ -448,7 +467,9 @@ function inferGenders(blocks) {
   }
   dropFalseSelf(turns, G.speakers);
   scanEvidence(blocks, cand, G.ev);
-  if (G.speakers.has(SELF_KEY)) G.self.set(SELF_KEY, narratorCues(blocks));
+  const cues = narratorCues(blocks);
+  G.narrator = narratorGender(blocks, cues);
+  if (G.speakers.has(SELF_KEY)) G.self.set(SELF_KEY, cues);
   // улики от самите реплики: „сигурна съм“ (за говорещия), „луд ли си, Иване“ (за събеседника)
   for (let i = 0; i < turns.length; i++) {
     const T = turns[i];
@@ -787,7 +808,7 @@ function parseBlock(text, chain) {
   }
   return parts;
 }
-const API = { parseBlock, splitPieces, isTagPiece, speakerOfTag, inferGenders, morphGender, selfCues, addrCues, UNKNOWN, NARRATOR };
+const API = { parseBlock, splitPieces, isTagPiece, speakerOfTag, inferGenders, morphGender, selfCues, addrCues, UNKNOWN, NARRATOR, SELF_KEY };
 if (typeof module !== "undefined") module.exports = API;
 
 if (typeof window !== "undefined") window.BGGlas = API;
