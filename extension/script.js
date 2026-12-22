@@ -77,8 +77,28 @@ function genericTag(t) {
   return t.slice(m[0].length);
 }
 
+// първото изречение на ремарката: „казвам. Виждам, че…“ → „казвам“; „каза: „Коя…““ → „каза“ (съкращенията не са край)
+const ABBREV = /(?:^|[^а-яѝ])(?:[а-яѝ]|проф|доц|акад|инж|арх|св|ген|полк|кап)$/i;
+function firstSentence(t) {
+  for (const m of t.matchAll(/[.!?…:]+(?=\s|$)/g)) {
+    const head = t.slice(0, m.index);
+    if (m[0] !== "." || !ABBREV.test(head)) return head;
+  }
+  return t;
+}
+
+// разказващият герой в книга в първо лице: „— казвам“, „— попитах го“, „— тихо отвръщам аз“
+const SELF_KEY = "аз";
+const NOT_FIRST = new Set(["там","сам","насам","натам","голям","храм","срам","ням","прям","съвсем","тях","страх","смях","прах","грях","техах","мях","плам","упрям"]);
+function firstPersonTag(t) {
+  const m = t.match(/^\s*(?:[а-я]+о\s+)?([а-я]+(?:ам|ям|ах|ях|их|ох))(?![а-яѝ])/);
+  return !!m && m[1].length > 3 && !NOT_FIRST.has(m[1]);
+}
+
 // от ремарка — кой е говорител? (приема и долни съществителни: майката, козлетнцето...)
-function speakerOfTag(t) {
+function speakerOfTag(tag) {
+  const t = firstSentence(tag);
+  if (firstPersonTag(t)) return { name: SELF_KEY, key: SELF_KEY, gender: "m" };
   let rest = t;
   const vm = t.match(new RegExp("^\\s*(?:[а-яА-Я]+\\s+)?((?:" + SPEECH_STEMS.join("|") + ")[а-я'’]*)", "i"));
   if (vm) {
@@ -98,7 +118,7 @@ function speakerOfTag(t) {
     if (low === "да" && toks[i + 1] && /^[а-я]/.test(toks[i + 1])) { i += 2; continue; }   // „започна да обяснява тя“
     if (PREP_STOP.test(low)) return null;                 // „каза на Хардин“ — Хардин не е говорителят
     if (STOPW.has(low) || /^(се|си|към|така|нали|нели|ето|ейже)$/.test(low)) { i++; continue; }
-    if (low.length >= 4 && /(о|ом)$/.test(low) && !/(то|до)$/i.test(low)) { i++; continue; } // наречия: бавно, нагалено, шепом...
+    if (/^[а-я]/.test(toks[i]) && low.length >= 4 && /(о|ом)$/.test(low) && !/(то|до)$/i.test(low)) { i++; continue; } // наречия: бавно, нагалено, шепом...
     break;
   }
   if (i >= toks.length) return null;
@@ -119,7 +139,7 @@ function speakerOfTag(t) {
     gender = morphGender(name.toLowerCase())[0];
   } else {
     // долна дума: приемаме само съществителни-подлози (майката, хиената, козлетнцето), не глаголи/прилагателни
-    const fem = /[а-я]{2}(телка|ачка|йка|арка|ерка|орка|ица|иня|еса|анка|янка|ойка)та$/.test(low);   // „служителката“, „продавачката“
+    const fem = FEM_JOB.test(low);   // „служителката“, „продавачката“
     const rg = roleGender(low) || (fem ? "f" : null), subj = /[а-я]{3}(ът|ят)$/.test(low);   // пълен член = подлог: „техникът“, „високият“
     // титла + име: „каза госпожица Пао“, „отвърна лорд Финкъл-Макгроу“, „рече доктор Х“
     const tg = F_TITLE.test(low) || F_ROLE.has(low) ? "f" : M_TITLE.test(low) || M_ROLE.has(low) ? "m" : null;
@@ -235,13 +255,19 @@ function addrCues(text, out) {
 }
 
 const F_TITLE = /^(г-жа|г-жо|г-жата|г-ца|г-це|г-цата|госпож[ао]|госпожата|госпожиц[аео]|госпожицата|мис|мисис|мадам|мадмоазел|лейди|фрау|сеньора|сеньорита|доня|леля|лельо|баба|бабо|кака|како|стрина|вуйна|майка|мама|сестра|сестрата|дъщеря|дъщерята|съпругата|жена|жената|кралиц[аео]|кралицата|принцес[аео]|принцесата|цариц[аео]|царицата|императрицата?|княгин[яьо]|княгинята|графин[яьо]|графинята|баронесата?|херцогин[яьо]|херцогинята|вещицата?|феята|монахинята|девойката|вдовицата|богинята?|докторката|учителката|медицинската|самата|младата|старата|малката|милата|горката|бедната|красивата|хубавата|покойната|дребната|прекрасната|клетата|скъпата|добрата|нещастната|русата|възрастната)$/;
-const M_TITLE = /^(г-н|г-на|г-не|господин[ае]?|господинът|мистър|мосю|хер|сър|сеньор|дон|лорд|лордът|лорда|крал|кралят|краля|кралю|принц|принцът|принца|цар|царят|царя|император|императорът|императора|княз|князът|граф|графът|графа|барон|баронът|барона|херцог|херцогът|херцога|чичо|вуйчо|дядо|бай|бате|кир|хаджи|отец|татко|баща|брат|син|синът|сина|съпругът|мъжът|капитан|капитанът|капитана|майор|майорът|майора|полковник|полковникът|полковника|генерал|генералът|генерала|сержант|сержантът|сержанта|лейтенант|лейтенантът|лейтенанта|адмирал|адмиралът|адмирала|редник|ефрейтор|кмет|кметът|кмета|комисар|комисарят|комисаря|инспектор|инспекторът|инспектора|архангел|свети|монахът|абат|епископ|кардинал|султан|везир|шейх|вожд|търговецът|търговеца|магьосникът|рицарят|рицаря|самият|самия|младият|младия|старият|стария|малкият|малкия|милият|милия|горкият|горкия|бедният|бедния|покойният|покойния|добрият|добрия|скъпият|скъпия|възрастният|възрастния|старецът|стареца)$/;
+const M_TITLE = /^(г-н|г-на|г-не|господин[ае]?|господинът|мистър|мосю|хер|сър|сеньор|дон|лорд|лордът|лорда|крал|кралят|краля|кралю|принц|принцът|принца|цар|царят|царя|император|императорът|императора|княз|князът|граф|графът|графа|барон|баронът|барона|херцог|херцогът|херцога|чичо|вуйчо|дядо|бай|бате|кир|отец|татко|баща|брат|син|синът|сина|съпругът|мъжът|капитан|капитанът|капитана|майор|майорът|майора|полковник|полковникът|полковника|генерал|генералът|генерала|сержант|сержантът|сержанта|лейтенант|лейтенантът|лейтенанта|адмирал|адмиралът|адмирала|редник|ефрейтор|кмет|кметът|кмета|комисар|комисарят|комисаря|инспектор|инспекторът|инспектора|архангел|свети|монахът|абат|епископ|кардинал|султан|везир|шейх|вожд|търговецът|търговеца|магьосникът|рицарят|рицаря|самият|самия|младият|младия|старият|стария|малкият|малкия|милият|милия|горкият|горкия|бедният|бедния|покойният|покойния|добрият|добрия|скъпият|скъпия|възрастният|възрастния|старецът|стареца)$/;
+const HONORIFIC = /^хаджи$/;              // носи се и от мъже, и от жени: не е улика за пола и не е част от личното име
+const personalToks = key => { const a = key.split(/\s+/), b = a.filter(w => !HONORIFIC.test(w)); return b.length ? b : a; };
+// съпружеска титла пред две имена носи името на мъжа: „госпожа Джон Брук“
+const WIFE_TITLE = /^(г-жа|г-жата|госпожа|госпожата|мисис|мадам)$/;
+// „куриерката“, „прислужницата“ — определено женско занятие пред име
+const FEM_JOB = /[а-я]{2}(телка|ачка|йка|арка|ерка|орка|ица|иня|еса|анка|янка|ойка)та$/;
 const KIN_CLITIC = /^(му|й|ѝ|им|ми|ти|си)$/;
 const COP3 = /^(е|беше|бе|изглеждаше|изглежда|остана|оставаше|стоеше|седеше|лежеше|стана|ставаше)$/;
 
 // пол само от името (без контекст). words = множество от всички думи в книгата (по желание)
 function morphGender(low, words) {
-  const toks = low.split(/\s+/), first = toks[0].split("/")[0], last = toks[toks.length - 1];
+  const toks = personalToks(low), first = toks[0].split("/")[0], last = toks[toks.length - 1];
   if (FEMALE_NAMES.has(first) || /^(елена|агата|лъвка|царина|кралина|графиня)$/.test(first)) return ["f", 3];   // преди ролите: „Елена“ не е „елена“ (елен + член)
   const rg = roleGender(first) || (F_TITLE.test(first) ? "f" : M_TITLE.test(first) ? "m" : null);
   if (rg) return [rg, 4];
@@ -262,6 +288,19 @@ function addEv(ev, tok, g, w, why) {
   if (!e) ev.set(tok, e = { m: 0, f: 0, pm: 0, pf: 0, why: {} });
   if (why === "pron") e["p" + g] += 1; else e[g] += w;
   e.why[why + ":" + g] = (e.why[why + ":" + g] || 0) + 1;
+}
+// титлата пред име на позиция next+1: „майка ми Мария“, „куриерката Юта Брей“ (през малкото име)
+function titleBefore(toks, low, next) {
+  let at = next;
+  if (/^[А-ЯA-Z]/.test(toks[at] || "") && FEM_JOB.test(low[at - 1] || "")) at--;
+  if (KIN_CLITIC.test(low[at] || "")) at--;
+  return { word: low[at], at };
+}
+// представяне: „маймунката, която се казваше Бел“, „мъж на име Текар“
+function introGender(low, i) {
+  if (/^(казва|казваше|наричаше|нарича)$/.test(low[i - 1] || "") && low[i - 2] === "се") return low[i - 3] === "която" ? "f" : low[i - 3] === "който" ? "m" : null;
+  if (low[i - 1] === "име" && low[i - 2] === "на") return F_NOUN.has(low[i - 3]) ? "f" : M_NOUN.has(low[i - 3]) ? "m" : null;
+  return null;
 }
 // минава текста и трупа улики за всяко име от cand (малки букви)
 function scanEvidence(blocks, cand, ev) {
@@ -292,13 +331,19 @@ function scanEvidence(blocks, cand, ev) {
       if (prepd) cur.bad = true;
       cur.groups.set(grp.join(" "), grp);
       // преди името: титла/роднина/определено прилагателно; „казала Мария“
-      const tl = KIN_CLITIC.test(p1 || "") ? p0 : p1;
-      const tlPrev = tl === p1 ? p0 : low[i - 3];
+      let ti = i - 1;
+      while (HONORIFIC.test(low[ti] || "")) ti--;                          // „госпожа Хаджи Ровоама“
+      const title = titleBefore(toks, low, ti);
+      const tl = title.word, tlPrev = low[title.at - 1];
       if (tl && !(tlPrev === "на" && /^(мама|майка|татко|тате|баща|мами|маминия|сестра|брат|жена|съпруга|дъщеря|син)/.test(tl))) {   // „приятелят на мама Тад“
-        if (F_TITLE.test(tl)) add("f", 4, "title");
+        if (WIFE_TITLE.test(tl) && /^[А-ЯA-Z]/.test(toks[i + 1] || "") && !HONORIFIC.test(low[i])) add("f", 1, "wife");
+        else if (F_TITLE.test(tl)) add("f", 4, "title");
         else if (M_TITLE.test(tl)) add("m", 4, "title");
+        else if (FEM_JOB.test(tl)) add("f", 3, "job");
         else if (tl.length > 5 && /ият$/.test(tl)) add("m", 3, "adj");
       }
+      const intro = introGender(low, i);
+      if (intro) add(intro, 4, "intro");
       if (p1 && (p0 === undefined || isP(p0))) { const g = strictAdj(p1); if (g && /л[а]?$/.test(p1)) add(g, 3, "part"); }
       // след името
       let k = j + 1;
@@ -329,7 +374,7 @@ function scoreName(key, G) {
   let m = 0, f = 0;
   if (mg[0] === "m") m += mg[1]; else f += mg[1];
   const why = { ["name:" + mg[0]]: mg[1] };
-  for (const tok of key.split(/\s+/)) {
+  for (const tok of personalToks(key)) {
     const e = G.ev.get(tok);
     if (!e) continue;
     m += e.m; f += e.f;
@@ -344,6 +389,30 @@ function scoreName(key, G) {
 }
 
 const isName = sp => !!sp && !sp.key.startsWith("@") && !sp.key.startsWith("#");
+
+// Книгата е в първо лице, ако забележим дял от ремарките са „казвам/попитах“ (в романи в трето лице са до 7%).
+// Иначе „— искам да кажа, че…“ е просто част от реплика и не ражда герой „аз“.
+const SELF_SHARE = 0.15;
+function dropFalseSelf(turns, speakers) {
+  const tagged = turns.filter(T => T && T.spk), own = tagged.filter(T => T.spk.key === SELF_KEY);
+  if (own.length >= SELF_SHARE * tagged.length) return;
+  speakers.delete(SELF_KEY);
+  for (const T of own) T.spk = null;
+}
+
+// „уморена съм“ в самия разказ (не в реплики): полът на разказващия герой
+function narratorCues(blocks) {
+  const out = { m: 0, f: 0 };
+  for (const b of blocks) for (const d of draftBlock(b) || [{ kind: "narr", text: b }]) if (d.kind === "narr") selfCues(d.text, out);
+  return out;
+}
+
+// „Марго“ → „лейди Марго“, ако само един говорител с титла носи това име
+function titledSpeaker(name, speakers) {
+  const ks = new Set();
+  for (const [key, sp] of speakers) if (/^[а-я]/.test(sp.name) && key.endsWith(" " + name)) ks.add(sp.key);
+  return ks.size === 1 ? [...ks][0] : null;
+}
 
 /* Минава цялата книга веднъж и връща данни за пола:
      names    Map(ключ → {gender, m, f, why})   — претеглени улики за всеки именуван говорител
@@ -374,9 +443,12 @@ function inferGenders(blocks) {
       if (!G.speakers.has(u.spk.key)) G.speakers.set(u.spk.key, u.spk);
       if (/^[А-ЯA-Z]/.test(u.spk.name)) for (const t of u.spk.key.split(/\s+/)) if (t.length > 1) cand.add(t);
     }
+    if (!T.spk && !T.pg) T.beat = beatSubject(draft);
     turns[i] = T;
   }
+  dropFalseSelf(turns, G.speakers);
   scanEvidence(blocks, cand, G.ev);
+  if (G.speakers.has(SELF_KEY)) G.self.set(SELF_KEY, narratorCues(blocks));
   // улики от самите реплики: „сигурна съм“ (за говорещия), „луд ли си, Иване“ (за събеседника)
   for (let i = 0; i < turns.length; i++) {
     const T = turns[i];
@@ -395,7 +467,8 @@ function inferGenders(blocks) {
   }
   let nm = 0, nf = 0;
   for (const [key, sp] of G.speakers) {
-    if (/^[А-ЯA-Z]/.test(sp.name) || key.includes(" ")) { const r = scoreName(key, G); G.names.set(key, r); sp.gender = r.gender; }
+    if (key === SELF_KEY) { const s = G.self.get(key); sp.gender = decide(s.m, s.f, "m"); }
+    else if (/^[А-ЯA-Z]/.test(sp.name) || key.includes(" ")) { const r = scoreName(key, G); G.names.set(key, r); sp.gender = r.gender; }
     else if (sp.gender === "f" && /[ая]$/.test(key)) { const mg = morphGender(key, G.words); if (mg[0] === "m" && mg[1] >= 3) sp.gender = "m"; }
   }
   // „господин Хакуърт“ и „Хакуърт“ са един герой, ако полът съвпада („госпожа Хакуърт“ остава отделно)
@@ -426,10 +499,15 @@ function inferGenders(blocks) {
       if (k && (!T.spk || G.speakers.get(T.spk.key).key !== k)) { T.voc = k; break; }
     }
   }
+  for (const T of turns) {
+    if (!T || !T.beat) continue;
+    if (T.beat === "той" || T.beat === "тя") T.pg = T.beat === "тя" ? "f" : "m";
+    else T.lead = byTok.get(T.beat) || (G.speakers.get(T.beat) || {}).key || titledSpeaker(T.beat, G.speakers);
+  }
   // „Мача, най-възрастният, отговори:“ / „— … — каза Аззи и добави:“ → следващата реплика е на същия герой
   for (let i = 1; i < turns.length; i++) {
     const T = turns[i];
-    if (!T || T.spk) continue;
+    if (!T || T.spk || T.lead) continue;
     const P = turns[i - 1];
     if (!/:\s*$/.test(blocks[i - 1])) {
       // „Аззи сви рамене.“ + реплика без ремарка → говори Аззи (къс разказ, започва с името, няма друг герой)
@@ -589,6 +667,14 @@ function narrCap(t) {
   return !FIRST_SECOND.test(head) && !DLG_MARK.test(head);
 }
 
+// жест след репликата („— … — Марго помълча за миг.“): кой го прави — той е и говорителят
+function beatSubject(draft) {
+  const at = draft.findIndex(d => d.kind === "utt"), d = draft[at + 1];
+  if (at < 0 || !d || d.kind !== "narr") return null;
+  const t = d.text.replace(/^[—–]\s+/, "");
+  return narrCap(t) ? t.match(/^[А-Яа-яѝ'’-]+/)[0].toLowerCase() : null;
+}
+
 // фаза 1: груби части {kind, text, spk?, cont?, swap?}; null, ако в блока няма реплики
 function draftBlock(text) {
   const pieces = splitPieces(text);
@@ -662,8 +748,10 @@ function parseBlock(text, chain) {
   const parts = [];
   let prev = null; // {key, known}
   let first = true;
+  const hasSelf = !!G && G.speakers.has(SELF_KEY);
   for (const d of draft) {
     let key, vObj;
+    if (d.spk && d.spk.key === SELF_KEY && !hasSelf) d.spk = null;
     const useHint = d.kind !== "narr" && hint && (first || d.cont) &&
       (!d.spk || (d.spk.key.startsWith("@") && !hint.key.startsWith("#") && hint.gender === d.spk.gender));
     if (d.kind !== "narr") first = false;
