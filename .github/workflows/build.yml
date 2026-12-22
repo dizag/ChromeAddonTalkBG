@@ -1,5 +1,5 @@
 # Сглобява уеб приложението (GitHub Pages) и пакета на разширението.
-# Моделите се теглят от GitHub Release assets-v1 (резервно: първоизточниците) с проверка на SHA-256 (scripts/prepare-assets.sh),
+# Моделите се теглят от GitHub Release assets-v1 (резервно: първоизточниците) с проверка на SHA-256 (scripts/prepare-*.sh),
 # без Git LFS — не харчим LFS трафика на repo-то.
 name: build
 
@@ -33,11 +33,13 @@ jobs:
             extension/stress
             extension/vendor
             extension/g2p
-          key: assets-${{ hashFiles('scripts/prepare-assets.sh') }}
+            web/dictation/models
+            web/dictation/vendor
+          key: assets-${{ hashFiles('scripts/prepare-*.sh', 'scripts/assets-lib.sh') }}
       - name: Модели (проверка/изтегляне)
-        run: scripts/prepare-assets.sh
+        run: scripts/prepare-assets.sh && scripts/prepare-dictation.sh
       - name: Тестове
-        run: node test_script.js
+        run: npm test
       - name: Уеб приложение
         env:
           # адресът на посредника към chitanka (worker/); празно = без търсене в chitanka

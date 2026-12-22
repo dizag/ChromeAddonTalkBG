@@ -12,13 +12,21 @@ const WEB = path.join(ROOT, "web");
 const OUT = path.join(ROOT, "dist", "web");
 
 const fromExt = ["reader.css", "fonts", "reader.js", "script.js", "import.js", "chitanka.js", "js", "models", "stress", "g2p", "vendor"];
-const fromWeb = ["manifest.webmanifest", "pwa.js", "privacy.html", "icons"];
+const fromWeb = ["manifest.webmanifest", "pwa.js", "privacy.html", "icons", "dictation"];
 
 // LFS-пойнтър вместо модел = синтезът няма да тръгне; по-добре да спрем тук
 for (const f of ["models/bgmtts2q/text.fp16.onnx", "models/bgmtts2q/decoder.mix.onnx", "stress/small.onnx.part00", "vendor/ort-1.20.1/ort-wasm-simd-threaded.wasm"]) {
   const p = path.join(EXT, f);
   if (!fs.existsSync(p) || fs.statSync(p).size < 10000) {
     console.error(`Липсва модел: extension/${f} (LFS пойнтър?). Пусни scripts/prepare-assets.sh`);
+    process.exit(1);
+  }
+}
+
+// моделите за диктуване (само в уеб приложението)
+for (const f of ["models/encoder.int8.onnx", "models/encoder.fp32.onnx.part02", "vendor/sherpa-onnx-2.0.4/sherpa-onnx-wasm-main-vad-asr.wasm"]) {
+  if (!fs.existsSync(path.join(WEB, "dictation", f))) {
+    console.error(`Липсва web/dictation/${f}. Пусни scripts/prepare-dictation.sh`);
     process.exit(1);
   }
 }
@@ -70,13 +78,16 @@ sub(`src="icons/ext-48.png"`, `src="icons/icon-192.png"`);
 sub(`<h1 id="ttl">Тралала</h1>`, `<h1 id="ttl">Тралала</h1><button id="install" type="button"><span aria-hidden="true">⬇</span> Инсталирай</button>`);
 sub(`<div id="sub">зареждане…</div>`, `<div id="sub">зареждане…</div>
   <div id="ios-hint">За да го имаш като приложение: натисни <b>Сподели</b> (квадратчето със стрелка) → <b>„Добави към началния екран“</b>. <button id="ios-hint-x" type="button" aria-label="Затвори"><span aria-hidden="true">✕</span></button></div>`);
-sub(`<script src="reader.js"></script>`, `<script src="reader.js"></script>\n<script src="pwa.js"></script>`);
+sub(`<script src="reader.js"></script>`, `<script src="reader.js"></script>\n<script src="pwa.js"></script>\n<script type="module" src="dictation/main.js"></script>`);
+sub(`<link rel="stylesheet" href="reader.css">`, `<link rel="stylesheet" href="reader.css">\n<link rel="stylesheet" href="dictation/dictation.css">`);
 fs.writeFileSync(path.join(OUT, "index.html"), html);
 
 // service worker: версия = хеш на приложението; моделите не влизат в предварителния кеш (теглят се при нужда)
+const code = (dir, re) => fs.readdirSync(path.join(OUT, dir), { recursive: true }).map(f => f.split(path.sep).join("/"))
+  .filter(f => re.test(f) && !/^(models|vendor)\//.test(f)).map(f => dir + "/" + f);
 const shell = ["./", "index.html", "reader.css", "reader.js", "script.js", "import.js", "chitanka.js", "pwa.js", "manifest.webmanifest",
   "privacy.html", "fonts/literata-cyrillic-wght-normal.woff2", "fonts/literata-latin-wght-normal.woff2", "fonts/inter-cyrillic-wght-normal.woff2", "fonts/inter-latin-wght-normal.woff2", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png",
-  ...fs.readdirSync(path.join(OUT, "js"), { recursive: true }).filter(f => f.endsWith(".js")).map(f => "js/" + f.split(path.sep).join("/"))];
+  ...code("js", /\.js$/), ...code("dictation", /\.(js|css)$/)];
 const h = crypto.createHash("sha256");
 for (const f of shell) if (f !== "./") h.update(f).update(fs.readFileSync(path.join(OUT, f)));
 const version = h.digest("hex").slice(0, 12);

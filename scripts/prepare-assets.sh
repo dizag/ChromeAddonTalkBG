@@ -4,34 +4,10 @@
 # при неуспех — от първоизточниците (HuggingFace, unpkg). SHA-256 се проверява и в двата случая.
 # Употреба: scripts/prepare-assets.sh [targetDir]   (default: ../extension)
 set -euo pipefail
+LIB="$(cd "$(dirname "$0")" && pwd)/assets-lib.sh"
 DIR="${1:-$(cd "$(dirname "$0")/.." && pwd)/extension}"
 cd "$DIR"
-TMP=$(mktemp -d)
-trap 'rm -rf "$TMP"' EXIT
-sha() { if command -v sha256sum >/dev/null; then sha256sum | cut -d' ' -f1; else shasum -a 256 | cut -d' ' -f1; fi; }
-check() { # check <file> <sha256>
-  local got; got=$(sha <"$1")
-  [ "$got" = "$2" ] || { echo "SHA256 MISMATCH $1: $got != $2"; rm -f "$1"; exit 1; }
-}
-dl() { curl -fsSL --proto '=https' --tlsv1.2 --retry 2 -o "$1" "$2"; }
-# get <out> <sha256> <asset> <url>: от GitHub Release, иначе от първоизточника; винаги с проверка
-get() {
-  local out="$1" want="$2"
-  if dl "$out" "$GH/$3" && [ "$(sha <"$out")" = "$want" ]; then return 0; fi
-  echo "  GitHub ($3) не стана, тегля от $4"
-  dl "$out" "$4"
-  check "$out" "$want"
-}
-fetch() { # fetch <dest> <asset> <url> <sha256>  (HTTPS only, hash-pinned)
-  local dest="$1" asset="$2" url="$3" want="$4"
-  # вече е тук и е верният файл (а не LFS-пойнтър или стара версия)
-  [ -f "$dest" ] && [ "$(sha <"$dest")" = "$want" ] && return 0
-  mkdir -p "$(dirname "$dest")"
-  echo "downloading $dest"
-  get "$TMP/dl" "$want" "$asset" "$url"
-  mv "$TMP/dl" "$dest"
-}
-GH=${ASSETS_URL:-https://github.com/dizag/ChromeAddonTalkBG/releases/download/assets-v1}
+. "$LIB"
 HF=https://huggingface.co/monydochev/bgmtts2/resolve/main
 UNPKG=https://unpkg.com/onnxruntime-web@1.20.1/dist
 # бърз модел (bgmtts2q)

@@ -236,6 +236,7 @@
   }
 
   function startPlay(fromQ) {
+    document.dispatchEvent(new CustomEvent("tralala:reading")); // който слуша микрофона, да спре
     if (!ready) { play.mode = "pending"; play.qi = play.pq = fromQ; setStat("Моделите се зареждат — четенето ще тръгне само…"); return; }
     resetPlay();
     clearHighlight();
@@ -343,7 +344,7 @@
         setStat(m.text, m.frac); return;
       }
       if (m.type === "ready") {
-        ready = true; setStat("Готово (" + m.secs + " s, " + m.model + ")");
+        ready = true; document.dispatchEvent(new CustomEvent("tralala:ready")); setStat("Готово (" + m.secs + " s, " + m.model + ")");
         worker.postMessage({ type: "stress" });
         if (play.mode === "play" || play.mode === "pending") startPlay(play.pq);
         return;
@@ -680,6 +681,8 @@
     e.preventDefault(); document.body.classList.remove("drag");
     if (e.dataTransfer && e.dataTransfer.files[0]) openFile(e.dataTransfer.files[0]);
   });
+  // друга част на страницата иска тишина (диктуването в уеб приложението)
+  document.addEventListener("tralala:hush", () => { if (play.mode === "play" || play.mode === "pending") btnPlay.onclick(); });
   if ("mediaSession" in navigator) {
     try {
       navigator.mediaSession.setActionHandler("play", () => { if (play.mode !== "play") btnPlay.onclick(); });

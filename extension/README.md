@@ -6,7 +6,7 @@
 
 ## Състав
 
-- TTS: bgmtts2 / bgmtts2q (Petar Ivanov / brain-plus.ai) + модел за ударения (18 MB).
+- TTS: bgmtts2 / bgmtts2q (Mony Dochev, MIT, https://huggingface.co/monydochev/bgmtts2) + модел за ударения (18 MB).
 - G2P: българко произношение + изключения (en_bg.tsv, acronyms, num_stress).
 - Разпознаване на говорители: `script.js` (собствена разработка, тествана с node).
 - STT bgmasr: само анализ (моделът няма тегли за теглене към 2026-12-07).

@@ -23,3 +23,7 @@ demo-js/
 .key
 /dist/
 /worker/.wrangler/
+
+# модели и програма за диктуването: идват чрез scripts/prepare-dictation.sh
+/web/dictation/models/
+/web/dictation/vendor/

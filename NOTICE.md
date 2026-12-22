@@ -26,10 +26,19 @@ HF акаунт monydochev — точно по LICENSE файла в HF repo-т�
 - Базираните на `google/embeddinggemma-2` слоеве (само в STT-експеримента,
   не в разширението) носят Apache-2.0 бележка от оригинала.
 
+## Диктуване (само в уеб приложението)
+
+- `web/dictation/models/{encoder,decoder,joiner}.*`, `tokens.txt`, `bpe.vocab` — bulgarian-asr-zipformer,
+  автор **preslaff**, **Apache-2.0** — https://huggingface.co/preslaff/bulgarian-asr-zipformer (версия 8d2f8f4f).
+  Промени: файловете са преименувани, големият encoder е разделен на три части, `bpe.vocab` е извлечен от `bpe.model`.
+- `web/dictation/models/silero_vad.onnx` — Silero VAD, © Silero Team, **MIT** — https://github.com/snakers4/silero-vad
+
 ## Библиотеки
 
 - `extension/vendor/ort-1.20.1/*` — ONNX Runtime Web 1.20.1, © Microsoft,
   **Apache-2.0** — https://github.com/microsoft/onnxruntime
+- `web/dictation/vendor/sherpa-onnx-2.0.4/*` — sherpa-onnx 2.0.4 (WebAssembly), © k2-fsa / Xiaomi Corporation,
+  **Apache-2.0** — https://github.com/k2-fsa/sherpa-onnx; вътре е и ONNX Runtime (© Microsoft, MIT).
 - `puppeteer-core`, `playwright-core` (dev, за тестове) — Apache-2.0.
 
 ## Липсващо / за проверка при преразпределение

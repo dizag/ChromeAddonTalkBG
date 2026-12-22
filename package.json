@@ -4,8 +4,8 @@
   "description": "Local-first Bulgarian audiobook reader (Chrome extension + tests). TTS runs fully in-browser.",
   "license": "MIT",
   "scripts": {
-    "assets": "scripts/prepare-assets.sh",
-    "test": "node test_script.js",
+    "assets": "scripts/prepare-assets.sh && scripts/prepare-dictation.sh",
+    "test": "node test_script.js && node --test test_dictation.mjs",
     "test:e2e": "node test_e2e.js",
     "test:site": "node test_e2e2.js"
   },
